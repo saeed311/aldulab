@@ -1,7 +1,7 @@
 /* «الدولاب» service worker: precache the shell, cache-first same-origin.
    User data and photos live in IndexedDB only, never in HTTP cache.
    Bump VERSION on every release; old caches are deleted on activate. */
-const VERSION = 'aldulab-v8';
+const VERSION = 'aldulab-v9';
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest',
   './css/tokens.css', './css/base.css', './css/components.css', './css/screens.css',

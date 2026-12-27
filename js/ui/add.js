@@ -291,7 +291,17 @@ export async function render(root, store, nav, params = {}) {
     if (!d || d.error) { /* error card buttons handled by delegation below */ }
     else {
       root.querySelector('#d-name')?.addEventListener('input', (e) => { d.name = e.target.value; d.nameTouched = true; refreshSave(); });
-      root.querySelector('#d-color')?.addEventListener('input', (e) => { d.colorHex = e.target.value; });
+      root.querySelector('#d-color')?.addEventListener('input', (e) => {
+        // الأيقونة تتلون فورًا بنفس اللون اللي اختاره، من غير إعادة رسم
+        // تقفل منتقي ألوان النظام.
+        d.colorHex = e.target.value;
+        const vars = common.garmentColorVars(d.colorHex);
+        root.querySelectorAll('.garment-art').forEach((art) => {
+          for (const [k, v] of Object.entries(vars)) art.style.setProperty(k, v);
+          const dot = art.querySelector('.garment-dot');
+          if (dot) dot.style.background = vars['--garment'];
+        });
+      });
       root.querySelector('#d-copies')?.addEventListener('change', (e) => {
         d.copies = Math.min(30, Math.max(1, Number(e.target.value) || 1)); e.target.value = d.copies;
       });
@@ -358,8 +368,9 @@ export async function render(root, store, nav, params = {}) {
         colorHex: d.colorHex,
         currentIconId: d.iconId || null,
         defaultIconId: defaultGarmentIcon(d.category, d.subcategory),
-        onPick: (iconId) => {
+        onPick: (iconId, colorHex, colorName) => {
           d.iconId = iconId;
+          if (colorHex) { d.colorHex = colorHex; d.colorName = colorName || d.colorName; }
           if (iconId && d.previewUrl) {
             URL.revokeObjectURL(d.previewUrl);
             d.photo = null; d.previewUrl = null;

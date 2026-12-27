@@ -103,10 +103,37 @@ export function emptyState({ animId = 'ANIM-10', title = '', body = '', actionLa
    (domain/garment-icons.js), tinted with the item's own color. The user's
    explicit iconId wins; otherwise the subcategory default. No background
    rect: the drawing floats on a soft tint of the garment color. */
+// لون القطعة كما اختاره المستخدم بالضبط هو جسم الأيقونة؛ الظل واللمعة
+// مشتقان منه (أغمق/أفتح)، ولون التفاصيل يتبدل بحسب إضاءة اللون حتى تفضل
+// الخطوط مقروءة على الأبيض والأسود والأصفر والكحلي في الثيمين.
+function parseHex(hex) {
+  let h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = [...h].map((c) => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+}
+const toHex = (rgb) => '#' + rgb.map((v) =>
+  Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+const mix = (rgb, target, f) => rgb.map((v, i) => v + (target[i] - v) * f);
+
+export function garmentColorVars(colorHex) {
+  const rgb = parseHex(colorHex) || [138, 143, 152];
+  const exact = toHex(rgb);
+  const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+  return {
+    '--garment': exact,
+    '--garment-dark': toHex(mix(rgb, [0, 0, 0], 0.38)),
+    '--garment-light': toHex(mix(rgb, [255, 255, 255], 0.42)),
+    '--garment-detail': lum > 0.55 ? '#25224D' : '#FFFFFF',
+  };
+}
+export const garmentVarsStyle = (colorHex) => Object.entries(garmentColorVars(colorHex))
+  .map(([k, v]) => `${k}:${v}`).join(';');
+
 export function garmentIconArt(iconId, colorHex, cls = '') {
   const icon = GARMENT_ICON_BY_ID[iconId] || GARMENT_ICON_BY_ID.tshirt;
-  const color = /^#[0-9a-f]{3,8}$/i.test(colorHex || '') ? colorHex : '#8A8F98';
-  return `<span class="garment-art ${esc(cls)}" style="--garment:${esc(color)}" aria-hidden="true">
+  const color = garmentColorVars(colorHex)['--garment'];
+  return `<span class="garment-art ${esc(cls)}" style="${garmentVarsStyle(colorHex)}" aria-hidden="true">
     <svg viewBox="0 0 120 110" fill="none" focusable="false"><g class="g-body">${icon.svg}</g></svg>
     <span class="garment-dot" style="background:${esc(color)}"></span></span>`;
 }

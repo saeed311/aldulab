@@ -318,6 +318,15 @@ export async function render(root, store, nav, params = {}) {
       <button type="submit" class="btn btn-primary" style="min-height:52px;width:100%;margin-top:12px">احفظ التعديل</button>`;
 
     form.addEventListener('input', () => { dirty = true; });
+    // تغيير اللون يعيد تلوين الأيقونة فورًا بنفس اللون المختار.
+    form.querySelector('#f-color')?.addEventListener('input', (e) => {
+      const vars = common.garmentColorVars(e.target.value);
+      root.querySelectorAll('.garment-art').forEach((art) => {
+        for (const [k, v] of Object.entries(vars)) art.style.setProperty(k, v);
+        const dot = art.querySelector('.garment-dot');
+        if (dot) dot.style.background = vars['--garment'];
+      });
+    });
     form.querySelectorAll('[data-allowed]').forEach((b) => b.addEventListener('click', () => {
       if (wid(item) === 'inner' && b.dataset.allowed !== 'inner') {
         store.toast('الداخلي ما بيطلعش بره عالمه أبدًا'); return;
@@ -437,10 +446,11 @@ export async function render(root, store, nav, params = {}) {
         colorHex: item.colorHex,
         currentIconId: item.iconId || null,
         defaultIconId: defaultGarmentIcon(cid(item), item.subcategory),
-        onPick: (iconId) => applyVisual(
-          // اختيار أيقونة يعرضها فورًا مكان الصورة؛ التراجع بيرجع الاتنين.
-          { iconId, photoId: iconId ? null : item.photoId },
-          iconId ? `بقت أيقونتها «${garmentIconLabel(iconId)}»` : 'رجعت الأيقونة الافتراضية حسب النوع',
+        onPick: (iconId, colorHex, colorName) => applyVisual(
+          // اختيار أيقونة يعرضها فورًا مكان الصورة بلونها المختار؛
+          // التراجع بيرجع الأيقونة والصورة واللون.
+          { iconId, photoId: iconId ? null : item.photoId, colorHex, colorName },
+          iconId ? `بقت أيقونتها «${garmentIconLabel(iconId)}» بلون ${colorName}` : 'رجعت الأيقونة الافتراضية حسب النوع',
         ),
       });
     } else if (act === 'remove-photo') {
