@@ -94,7 +94,7 @@ export function emptyState({ animId = 'ANIM-10', title = '', body = '', actionLa
     <div class="anim-wrap">${anim(animId)}</div>
     ${title ? `<h2 class="display-title">${esc(title)}</h2>` : ''}
     ${body ? `<p>${esc(body)}</p>` : ''}
-    ${actionLabel ? `<button type="button" class="btn btn-accent" ${actionId ? `id="${esc(actionId)}"` : ''} data-action="${esc(actionId || 'empty-action')}">${esc(actionLabel)}</button>` : ''}
+    ${actionLabel ? `<button type="button" class="btn btn-primary" ${actionId ? `id="${esc(actionId)}"` : ''} data-action="${esc(actionId || 'empty-action')}">${esc(actionLabel)}</button>` : ''}
   </div>`;
 }
 
@@ -132,10 +132,34 @@ export const garmentVarsStyle = (colorHex) => Object.entries(garmentColorVars(co
 
 export function garmentIconArt(iconId, colorHex, cls = '') {
   const icon = GARMENT_ICON_BY_ID[iconId] || GARMENT_ICON_BY_ID.tshirt;
-  const color = garmentColorVars(colorHex)['--garment'];
+  /* v11: art sits on the neutral tray; the color dot lives in the tile
+     meta row, never overlapping the art. */
   return `<span class="garment-art ${esc(cls)}" style="${garmentVarsStyle(colorHex)}" aria-hidden="true">
-    <svg viewBox="0 0 120 110" fill="none" focusable="false"><g class="g-body">${icon.svg}</g></svg>
-    <span class="garment-dot" style="background:${esc(color)}"></span></span>`;
+    <svg viewBox="0 0 120 110" fill="none" focusable="false"><g class="g-body">${icon.svg}</g></svg></span>`;
+}
+
+/* Curated atelier accent presets (v11). Stored hex = text-safe on the
+   light sand bg; main.js applyTheme derives the dark/bright/soft family
+   and touches --accent vars ONLY (never --primary). Saffron is default. */
+export const ACCENT_PRESETS = [
+  { id: 'saffron', label: 'زعفراني', hex: '#925400' },
+  { id: 'indigo', label: 'نيلي', hex: '#322C78' },
+  { id: 'burgundy', label: 'عنابي', hex: '#7A2230' },
+  { id: 'forest', label: 'أخضر غابة', hex: '#1E5B3A' },
+  { id: 'charcoal', label: 'فحمي', hex: '#33302E' },
+];
+export const DEFAULT_ACCENT = ACCENT_PRESETS[0].hex;
+
+/** Outfit score is always an integer (never 80.9). */
+export const scoreText = (n) => String(Math.round(Number(n) || 0));
+
+/** Equal-width segmented control (single-select). options: [{id,label,icon?}] */
+export function segmented(options, current, { act = '', label = '' } = {}) {
+  return `<div class="segmented" role="group" aria-label="${esc(label)}">
+    ${options.map((o) => `<button type="button" class="segmented-option"
+      ${act ? `data-act="${esc(act)}"` : ''} data-id="${esc(o.id)}"
+      aria-pressed="${o.id === current}">${o.icon ? icon(o.icon) : ''}${esc(o.label)}</button>`).join('')}
+  </div>`;
 }
 
 export function garmentArt(item, cls = '') {
@@ -150,15 +174,18 @@ export function itemTile(item, { photoIds = null, defs = null } = {}) {
   const photoId = item?.photoId ?? item?.photoIds?.[0] ?? '';
   const hasPhoto = photoId && (!photoIds || photoIds.has?.(photoId) || photoIds.includes?.(photoId));
   const badge = statusBadge(item, defs);
-  const swatchInk = color && contrastRatio(color, '#FFFFFF') >= contrastRatio(color, '#25224D') ? '#FFFFFF' : '#25224D';
   const neglected = Number(item?.neglectedDays) > 0
     ? `<span class="badge badge-warn">${icon('warning-circle')}منسية <span class="num">${esc(item.neglectedDays)}</span> يوم</span>` : '';
   return `<button type="button" class="tile" data-item-id="${esc(item?.id ?? '')}" aria-label="${esc(name)}">
-    <span class="tile-photo">
+    <span class="tile-tray">
       ${garmentArt(item)}
       ${hasPhoto ? `<img data-photo="${esc(photoId)}" alt="${esc(name)}${item?.colorName ? '، ' + esc(item.colorName) : ''}" loading="lazy">` : ''}
     </span>
     <span class="tile-name"><span class="tile-name-text">${esc(name)}</span></span>
-    ${badge || neglected ? `<span class="row" style="gap:10px;flex-wrap:wrap">${badge}${neglected}</span>` : ''}
+    <span class="tile-meta">
+      ${color ? `<span class="color-dot" style="--dot:${esc(color)}" aria-hidden="true"></span>` : ''}
+      ${item?.colorName ? `<span class="tile-meta-text">${esc(item.colorName)}</span>` : ''}
+      ${badge}${neglected}
+    </span>
   </button>`;
 }

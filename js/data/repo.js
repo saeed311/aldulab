@@ -10,7 +10,7 @@ import { roleFor } from '../domain/rules.js';
 
 export const DEFAULT_SETTINGS = {
   theme: 'light',
-  accent: '#0e7c6b',
+  accent: '#925400', // v11 saffron thread (was teal #0e7c6b; migrated once below)
   weights: { ...DEFAULT_WEIGHTS },
   repeatStrength: 'normal',
   neglectDays: { outing: 21, home: 14, inner: 10, sport: 14 },
@@ -26,6 +26,13 @@ export const DEFAULT_SETTINGS = {
 
 function mergeSettings(stored) {
   const settings = { ...structuredCloneSafe(DEFAULT_SETTINGS), ...(stored || {}) };
+  // v11 accent migration (once): the old teal DEFAULT becomes saffron.
+  // A user who later re-picks that exact teal keeps it (flag is set).
+  if (String(settings.accent || '').toLowerCase() === '#0e7c6b'
+      && !settings.accentMigratedV11) {
+    settings.accent = DEFAULT_SETTINGS.accent;
+    settings.accentMigratedV11 = true;
+  }
   settings.weights = normalizeWeights(settings.weights).raw;
   settings.definitions = normalizeDefinitions(settings.definitions || defaultDefinitions());
   settings.neglectDays = {
@@ -58,6 +65,10 @@ export async function loadAll(now = Date.now()) {
     if (record && record.key) stored[record.key] = record.value;
   }
   const settings = mergeSettings(stored);
+  if (settings.accentMigratedV11 && !stored.accentMigratedV11) {
+    await putOne('settings', { key: 'accent', value: settings.accent });
+    await putOne('settings', { key: 'accentMigratedV11', value: true });
+  }
   if (!stored.definitions) {
     await putOne('settings', { key: 'definitions', value: settings.definitions });
   }

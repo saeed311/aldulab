@@ -1,7 +1,9 @@
-// ui/icon-picker.js — ورقة اختيار أيقونة القطعة من مكتبة الملابس الكاملة.
-// بحث عربي، مجموعات حسب النوع، معاينة بلون القطعة كما اختاره المستخدم
-// بالضبط، وتعديل اللون داخل الورقة نفسها (لوحة ألوان + لون مخصص) بمعاينة
-// حية. onPick(iconId|null, colorHex, colorName): null = الافتراضي حسب النوع.
+// ui/icon-picker.js — ورقة اختيار أيقونة القطعة من مكتبة الملابس الكاملة (57).
+// v11 order: search first → default row → equal fixed-height icon grid →
+// uniform round color row (sticky at sheet bottom so it stays reachable
+// under 57 icons). Every icon previews live in the chosen garment color;
+// selected = 2px ring + check badge (CSS on [aria-pressed="true"]).
+// onPick(iconId|null, colorHex, colorName): null = الافتراضي حسب النوع.
 
 import * as common from './common.js';
 import {
@@ -15,34 +17,44 @@ export function openIconPicker(store, { colorHex = '#8A8F98', currentIconId = nu
   let chosenColor = common.garmentColorVars(colorHex)['--garment'];
   const palette = (store.settings?.definitions?.colors || COLOR_DICTIONARY)
     .filter((c) => c && !c.archived && c.hex && c.name);
+  const previewId = currentIconId || defaultIconId;
 
   const sheet = store.openSheet(`
-    <h2 class="section-title" style="margin-top:0">اختار أيقونة القطعة</h2>
-    <p class="muted small" style="margin-top:0">الأيقونة بتتلون بنفس لون القطعة اللي اخترته وبتظهر في كل مكان بدل الصورة.
-      الافتراضي حسب نوعها دلوقتي: «${esc(garmentIconLabel(defaultIconId))}».</p>
-    <div class="row" style="align-items:center;gap:12px">
-      <h3 class="section-title grow" style="margin:0">لون القطعة</h3>
-      <span class="badge" id="picker-color-name"></span>
-      <label class="small muted">لون مخصص
-        <input type="color" id="picker-color-custom" value="${esc(chosenColor)}"
-          style="width:56px;height:48px;padding:0;border:0;background:none;vertical-align:middle">
-      </label>
-    </div>
-    <div class="color-swatches" role="group" aria-label="لوحة ألوان القطعة">
-      ${palette.map((c) => `<button type="button" class="color-swatch" data-color="${esc(c.hex)}"
-        data-color-name="${esc(c.name)}" style="background:${esc(c.hex)}"
-        aria-label="لون ${esc(c.name)}" aria-pressed="false"></button>`).join('')}
-    </div>
-    <div class="field">
-      <label for="icon-search">دوّر على نوع اللبس</label>
-      <input class="input" id="icon-search" type="search" placeholder="قميص، هايكول، شروال، كوتشي..."
-        style="min-height:52px;width:100%" autocomplete="off">
-    </div>
-    <button type="button" class="btn btn-outline" data-pick="" style="min-height:52px;width:100%">
-      ${common.icon('arrow-counter-clockwise')} الافتراضي حسب النوع${currentIconId ? '' : ' (المفعّل دلوقتي)'}
-    </button>
-    <div id="icon-groups"></div>
-    <p class="hint" id="icon-empty" hidden>ما لقيناش أيقونة بالاسم ده، جرّب كلمة تانية.</p>`);
+    <div >
+      <h2 class="sheet-title">اختار أيقونة القطعة</h2>
+      <div class="field field">
+        <label class="field-label" for="icon-search">دوّر على نوع اللبس</label>
+        <input class="input" id="icon-search" type="search" placeholder="قميص، هايكول، شروال، كوتشي..."
+          autocomplete="off">
+      </div>
+      <button type="button" class="list-row sheet-choice" data-pick=""
+        aria-pressed="${!currentIconId}">
+        ${common.icon('arrow-counter-clockwise')}
+        <span class="grow">الافتراضي حسب النوع: «${esc(garmentIconLabel(defaultIconId))}»${currentIconId ? '' : ' (المفعّل دلوقتي)'}</span>
+      </button>
+      <div id="icon-groups"></div>
+      <p class="hint" id="icon-empty" hidden>ما لقيناش أيقونة بالاسم ده، جرّب كلمة تانية.</p>
+      <div class="picker-color-bar">
+        <div class="section-head row">
+          <h3 class="field-label grow">لون القطعة</h3>
+          <span class="picker-preview" id="picker-preview" aria-hidden="true">${common.garmentIconArt(previewId, chosenColor)}</span>
+          <span class="badge" id="picker-color-name"></span>
+        </div>
+        <div class="swatch-row" role="group" aria-label="لوحة ألوان القطعة">
+          ${palette.map((c) => `<button type="button" class="swatch" data-color="${esc(c.hex)}"
+            data-color-name="${esc(c.name)}" style="background:${esc(c.hex)}"
+            aria-label="لون ${esc(c.name)}" aria-pressed="false">
+            <span class="swatch-check" aria-hidden="true">${common.icon('check')}</span></button>`).join('')}
+          <label class="swatch swatch-custom" data-swatch-custom
+            style="background:${esc(chosenColor)}" title="لون مخصص">
+            <input type="color" id="picker-color-custom" class="sr-only" value="${esc(chosenColor)}"
+              aria-label="لون مخصص">
+            <span class="swatch-check" aria-hidden="true">${common.icon('palette')}</span>
+          </label>
+        </div>
+        <p class="hint">الأيقونة بتتلون بنفس لون القطعة اللي اخترته وبتظهر في كل مكان بدل الصورة.</p>
+      </div>
+    </div>`);
 
   const host = sheet.el.querySelector('#icon-groups');
   const empty = sheet.el.querySelector('#icon-empty');
@@ -60,7 +72,8 @@ export function openIconPicker(store, { colorHex = '#8A8F98', currentIconId = nu
     });
     nameBadge.textContent = nearestColorName(chosenColor, palette);
     if (customInput.value.toUpperCase() !== chosenColor) customInput.value = chosenColor;
-    sheet.el.querySelectorAll('.color-swatch').forEach((sw) => {
+    const customSw = sheet.el.querySelector('[data-swatch-custom]'); if (customSw) customSw.style.background = chosenColor;
+    sheet.el.querySelectorAll('.swatch[data-color]').forEach((sw) => {
       sw.setAttribute('aria-pressed',
         String(sw.dataset.color.toUpperCase() === chosenColor));
     });
@@ -72,11 +85,12 @@ export function openIconPicker(store, { colorHex = '#8A8F98', currentIconId = nu
     host.innerHTML = GARMENT_GROUPS.map((group) => {
       const icons = found.filter((i) => i.group === group.id);
       if (!icons.length) return '';
-      return `<h3 class="section-title">${esc(group.label)}</h3>
+      return `<div class="section-head"><h3 class="field-label">${esc(group.label)}</h3></div>
         <div class="icon-picker-grid">${icons.map((icon) => `
           <button type="button" class="icon-choice" data-pick="${esc(icon.id)}"
             aria-pressed="${currentIconId === icon.id}"
             aria-label="أيقونة ${esc(icon.label)}${currentIconId === icon.id ? '، المختارة دلوقتي' : ''}">
+            ${currentIconId === icon.id ? `<span class="choice-check" aria-hidden="true">${common.icon('check')}</span>` : ''}
             ${common.garmentIconArt(icon.id, chosenColor)}
             <span class="icon-choice-label">${esc(icon.label)}</span>
           </button>`).join('')}</div>`;

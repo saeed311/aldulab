@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>الدولاب: منظم الملابس</title>
   <meta name="description" content="نظّم ملابسك ودوّر أطقمك حتى لا تتكرر ولا تُنسى قطعة. البيانات على جهازك فقط.">
-  <meta name="theme-color" content="#FAF6EE" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#14121F" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#EDE3CF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#100E1A" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -20,7 +20,7 @@
 <body>
   <!-- Phosphor Icons regular, MIT License (phosphoricons.com). Inline sprite,
        symbols i-<name>; same set in assets/icons.svg. -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <svg class="icon-sprite" width="0" height="0" aria-hidden="true" focusable="false">
 <symbol id="i-sun" viewBox="0 0 256 256"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></symbol>
 <symbol id="i-moon" viewBox="0 0 256 256"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></symbol>
 <symbol id="i-coat-hanger" viewBox="0 0 256 256"><path d="M241.57,171.2,141.33,96l23.46-17.6A8,8,0,0,0,168,72a40,40,0,1,0-80,0,8,8,0,0,0,16,0,24,24,0,0,1,47.69-3.78L123.34,89.49l-.28.21L14.43,171.2A16,16,0,0,0,24,200H232a16,16,0,0,0,9.6-28.8ZM232,184H24l104-78,104,78Z"/></symbol>
@@ -99,50 +99,53 @@
 <symbol id="i-hand-pointing" viewBox="0 0 256 256"><path d="M196,88a27.86,27.86,0,0,0-13.35,3.39A28,28,0,0,0,144,74.7V44a28,28,0,0,0-56,0v80l-3.82-6.13A28,28,0,0,0,35.73,146l4.67,8.23C74.81,214.89,89.05,240,136,240a88.1,88.1,0,0,0,88-88V116A28,28,0,0,0,196,88Zm12,64a72.08,72.08,0,0,1-72,72c-37.63,0-47.84-18-81.68-77.68l-4.69-8.27,0-.05A12,12,0,0,1,54,121.61a11.88,11.88,0,0,1,6-1.6,12,12,0,0,1,10.41,6,1.76,1.76,0,0,0,.14.23l18.67,30A8,8,0,0,0,104,152V44a12,12,0,0,1,24,0v68a8,8,0,0,0,16,0V100a12,12,0,0,1,24,0v20a8,8,0,0,0,16,0v-4a12,12,0,0,1,24,0Z"/></symbol>
   </svg>
 
+  <!-- ONE shell (v11): header 56px + screen + FAB + compact nav.
+       main.js wires this markup; it never rebuilds it. -->
   <div class="app-shell" id="app">
-    <header class="topbar">
-      <div class="topbar-inner">
-        <h1 class="topbar-title" id="topbar-title">الدولاب</h1>
-        <button type="button" class="topbar-btn" id="btn-search" aria-label="ابحث في الدولاب">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-magnifying-glass"/></svg>
+    <header class="app-header">
+      <div class="app-header-inner">
+        <button type="button" class="header-btn" id="hdr-back" aria-label="رجوع" hidden>
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-caret-right"/></svg>
         </button>
-        <button type="button" class="topbar-btn" id="btn-settings" aria-label="الإعدادات">
+        <h1 id="hdr-title">اليوم</h1>
+        <button type="button" class="header-btn" id="hdr-utility" aria-label="الإعدادات" hidden>
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gear-six"/></svg>
         </button>
       </div>
-      <div class="tape-ruler" aria-hidden="true"></div>
     </header>
 
-    <main class="screen" id="screen" tabindex="-1"></main>
+    <div class="morning-banner" id="morning-banner"></div>
+    <main class="screen" id="screen-root" tabindex="-1"></main>
 
-    <button type="button" class="fab" id="fab-add" aria-label="أضف قطعة">
+    <button type="button" class="fab" id="fab" aria-label="ضيف قطعة">
       <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>
     </button>
 
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
       <div class="bottom-nav-inner">
-        <a class="nav-item" href="#/today" data-nav="today">
-          <span class="nav-pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg></span>
-          اليوم
-        </a>
-        <a class="nav-item" href="#/wardrobe" data-nav="wardrobe">
-          <span class="nav-pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-t-shirt"/></svg></span>
-          الدولاب
-        </a>
-        <a class="nav-item" href="#/outfits" data-nav="outfits">
-          <span class="nav-pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stack"/></svg></span>
-          الأطقم
-        </a>
-        <a class="nav-item" href="#/stats" data-nav="stats">
-          <span class="nav-pill"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chart-bar"/></svg></span>
-          الإحصائيات
-        </a>
+        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+        <button type="button" class="nav-tab" data-screen="today" aria-current="page">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg>
+          <span>اليوم</span>
+        </button>
+        <button type="button" class="nav-tab" data-screen="wardrobe" aria-current="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-coat-hanger"/></svg>
+          <span>الدولاب</span>
+        </button>
+        <button type="button" class="nav-tab" data-screen="outfits" aria-current="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stack"/></svg>
+          <span>الأطقم</span>
+        </button>
+        <button type="button" class="nav-tab" data-screen="stats" aria-current="false">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chart-bar"/></svg>
+          <span>الإحصائيات</span>
+        </button>
       </div>
     </nav>
   </div>
 
-  <div id="sheet-root"></div>
-  <div id="snackbar-root" aria-live="polite"></div>
+  <div id="sheet-host"></div>
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

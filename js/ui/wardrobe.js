@@ -1,7 +1,10 @@
 // ui/wardrobe.js — SCR-05 شاشة الدولاب (+ أجزاء من SCR-06/21)
-// Search with Arabic normalization, world/category chips with counts, ANIM empty per
-// category, sort, status filter, grid tiles, bulk select (season/status/world/formality,
-// duplicate, archive, undo), tap -> item, long-press quick actions.
+// v11: search full width → equal toolbar (filters w/ count, sort, select) →
+// count → aligned 3-col tiles (neutral tray, name clamp, meta bottom-aligned,
+// color dot inside meta). FAB lives in shell. No inline styles except the
+// dynamic garment-color var (--dot). Search Arabic normalization, sort,
+// status filter, bulk select (season/status/world/formality, duplicate,
+// archive, undo), tap -> item, long-press quick actions — all preserved.
 
 import * as repo from '../data/repo.js';
 import * as common from './common.js';
@@ -96,70 +99,62 @@ export async function render(root, store, nav, params = {}) {
   }
 
   const countFor = (pred) => store.items.filter(pred).length;
+  // Filter-sheet options: equal-grid chips (counts in tabular Western numerals).
   const chip = (act, id, label, cur, count) => `<button type="button" class="chip" data-act="${act}" data-id="${esc(id)}"
     aria-pressed="${cur === id}">${esc(label)}${count != null ? ` <span class="num">(${count})</span>` : ''}</button>`;
 
-  function tileHtml(item) {
+  function tileHtml(item, index) {
     const sel = state.selected.has(item.id);
     const st = sid(item);
-    if (!state.bulk && common.itemTile) return common.itemTile(item, store);
-    return `<div class="tile" data-tile="${esc(item.id)}" role="button" tabindex="0"
-      aria-pressed="${sel}" aria-label="${esc(item.name)}" style="cursor:pointer">
+    const wears = wearCount(item.id);
+    return `<button type="button" class="tile${state.bulk ? ' tile-selectable' : ''}${sel ? ' is-selected' : ''}"
+      data-tile="${esc(item.id)}" data-item-id="${esc(item.id)}" style="--i:${index}"
+      ${state.bulk ? `aria-pressed="${sel}"` : ''}
+      aria-label="${esc(item.name)}${state.bulk ? (sel ? '، محددة' : '، غير محددة') : ''}">
       <span class="tile-photo">${item.photoId
-        ? `<img data-photo="${esc(item.photoId)}" alt="${esc(item.name)}" loading="lazy">`
+        ? `<img data-photo="${esc(item.photoId)}" alt="" loading="lazy">`
         : common.garmentArt(item)}</span>
-      <span class="tile-name"><span class="color-dot" style="background:${esc(item.colorHex || '#ccc')}" aria-hidden="true"></span><span class="tile-name-text">${esc(item.name)}</span></span>
-      <span class="muted small">${wearCount(item.id) === 0 ? 'لم تُلبس أبدًا' : `اتلبست ${wearCount(item.id)} مرة`}</span>
-      ${st !== 'clean' ? statusBadge(st, store) : ''}
-      <span aria-hidden="true" style="position:absolute;top:6px;inset-inline-start:6px;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:${sel ? 'var(--primary)' : 'var(--surface)'};color:${sel ? 'var(--on-primary)' : 'var(--ink)'};border:2px solid var(--primary);z-index:2">${sel ? '✓' : ''}</span>
-    </div>`;
+      <span class="tile-name"><span class="tile-name-text">${esc(item.name)}</span></span>
+      <span class="tile-meta">
+        <span class="color-dot" style="--dot:${esc(item.colorHex || '#ccc')}" aria-hidden="true"></span>
+        <span class="tile-meta-text num">${wears === 0 ? 'لم تُلبس أبدًا' : `اتلبست ${wears} مرة`}</span>
+        ${st !== 'clean' ? statusBadge(st, store) : ''}
+      </span>
+      ${state.bulk ? `<span class="tile-check${sel ? ' is-selected' : ''}" aria-hidden="true">${sel ? icon('check') : ''}</span>` : ''}
+    </button>`;
   }
 
   function draw(keepScroll = false) {
     const y = window.scrollY;
     const list = filtered();
-    const worldChips = [
-      chip('world', 'all', 'الكل', state.world, countFor((i) => sid(i) !== 'archived')),
-      ...worlds.map((w) => chip('world', w.id, w.label, state.world, countFor((i) => wid(i) === w.id && sid(i) !== 'archived'))),
-      chip('world', 'shoes', 'الكوتشيز', state.world, countFor((i) => cid(i) === 'shoes' && sid(i) !== 'archived')),
-      chip('world', 'outer', 'الجواكت', state.world, countFor((i) => cid(i) === 'outer' && sid(i) !== 'archived')),
-    ].join('');
-    const catChips = [chip('cat', 'all', 'كل الفئات', state.category),
-      ...cats.map((c) => chip('cat', c.id, c.label, state.category,
-        countFor((i) => cid(i) === c.id && (state.world === 'all' || wid(i) === state.world))))].join('');
-    const statusChips = [chip('status', 'all', 'كل الحالات', state.status),
-      ...STATUSES.map((s) => chip('status', s.id, s.label, state.status, countFor((i) => sid(i) === s.id)))].join('');
 
     let grid;
     if (!list.length) {
       const animId = EMPTY_ANIM[state.category] || EMPTY_ANIM[state.world] || 'ANIM-10';
       grid = state.q
         ? `<div class="empty-state"><p>ما لقيناش حاجة بـ«${esc(state.q)}».</p>
-             <button type="button" class="btn btn-outline" data-act="clear-q" style="min-height:48px">امسح البحث</button></div>`
+             <button type="button" class="btn btn-secondary" data-act="clear-q">امسح البحث</button></div>`
         : `<div class="empty-state"><div class="anim-wrap">${anim(animId)}</div>
              <p>${state.world === 'all' ? 'الدولاب لسه فاضي.' : 'ما فيش قطع هنا لسه.'}</p>
-             <button type="button" class="btn btn-primary" data-act="add" style="min-height:52px">ضيف قطعة</button></div>`;
+             <button type="button" class="btn btn-primary" data-act="add">ضيف قطعة</button></div>`;
     } else {
-      grid = `<div class="grid-items stagger" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">${list.map(tileHtml).join('')}</div>`;
+      grid = `<div class="grid-items grid-stagger">${list.map(tileHtml).join('')}</div>`;
     }
 
     const washBar = (state.status === 'needs_wash' || state.status === 'washing') ? `
-      <div class="row" style="gap:12px;margin:12px 0">
+      <div class="wash-bar">
         ${state.status === 'needs_wash'
-          ? `<button type="button" class="btn btn-primary grow" data-act="wash-start" style="min-height:52px" ${state.selected.size ? '' : 'disabled'}>ابدأ الغسيل (${state.selected.size})</button>`
-          : `<button type="button" class="btn btn-primary grow" data-act="wash-done" style="min-height:52px" ${state.selected.size ? '' : 'disabled'}>خلص الغسيل (${state.selected.size})</button>`}
+          ? `<button type="button" class="btn btn-primary" data-act="wash-start" ${state.selected.size ? '' : 'disabled'}>ابدأ الغسيل (<span class="num">${state.selected.size}</span>)</button>`
+          : `<button type="button" class="btn btn-primary" data-act="wash-done" ${state.selected.size ? '' : 'disabled'}>خلص الغسيل (<span class="num">${state.selected.size}</span>)</button>`}
         ${state.selected.size === 0 ? '<span class="hint">اختار قطعة الأول</span>' : ''}
       </div>` : '';
 
     const bulkBar = state.bulk ? `
-      <div class="card" style="position:sticky;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));z-index:10">
-        <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
-          <strong class="grow">محدد ${state.selected.size} قطعة</strong>
-          <button type="button" class="btn btn-outline" data-act="bulk-edit" style="min-height:48px" ${state.selected.size ? '' : 'disabled'}>عدّل المحدد</button>
-          <button type="button" class="btn btn-outline" data-act="bulk-dup" style="min-height:48px" ${state.selected.size ? '' : 'disabled'}>كرّر</button>
-          <button type="button" class="btn btn-outline" data-act="bulk-archive" style="min-height:48px" ${state.selected.size ? '' : 'disabled'}>أرشفة</button>
-          <button type="button" class="btn btn-outline" data-act="bulk-off" style="min-height:48px">إلغاء التحديد</button>
-        </div>
+      <div class="action-bar bulk-bar" role="region" aria-label="إجراءات التحديد">
+        <strong class="bulk-count num">محدد ${state.selected.size} قطعة</strong>
+        <button type="button" class="btn btn-secondary" data-act="bulk-edit" ${state.selected.size ? '' : 'disabled'}>عدّل المحدد</button>
+        <button type="button" class="btn btn-secondary" data-act="bulk-dup" ${state.selected.size ? '' : 'disabled'}>كرّر</button>
+        <button type="button" class="btn btn-tertiary" data-act="bulk-archive" ${state.selected.size ? '' : 'disabled'}>أرشفة</button>
       </div>` : '';
 
     const worldLabel = state.world === 'all' ? null
@@ -169,26 +164,27 @@ export async function render(root, store, nav, params = {}) {
     const statusLabel = state.status === 'all' ? null : STATUSES.find((x) => x.id === state.status)?.label;
     const active = [['world', worldLabel], ['cat', catLabel], ['status', statusLabel]].filter(([, l]) => l);
     root.innerHTML = `
-      <div class="search-field" style="margin-top:4px">
+      <div class="search-field">
         <label class="sr-only" for="w-search">دوّر بالاسم أو اللون أو البراند</label>
         ${icon('magnifying-glass')}
         <input class="input" id="w-search" type="search" inputmode="search" autocomplete="off"
           placeholder="دوّر بالاسم أو اللون أو البراند" value="${esc(state.q)}">
       </div>
-      <div class="filter-bar">
-        <button type="button" class="btn btn-outline filter-btn" data-act="filters" aria-haspopup="dialog">
+      <div class="toolbar" role="group" aria-label="أدوات الدولاب">
+        <button type="button" class="btn btn-secondary toolbar-btn" data-act="filters" aria-haspopup="dialog">
           ${icon('funnel')} فلاتر${active.length ? ` <span class="filter-count num">${active.length}</span>` : ''}
         </button>
         <label class="sr-only" for="w-sort">الفرز</label>
-        <select class="select" id="w-sort" aria-label="الفرز">
+        <select class="select toolbar-select" id="w-sort" aria-label="الفرز">
           ${SORTS.map((x) => `<option value="${x.id}" ${state.sort === x.id ? 'selected' : ''}>${x.label}</option>`).join('')}
         </select>
-        <button type="button" class="btn btn-outline" data-act="bulk-on" ${state.bulk ? 'hidden' : ''}>تحديد</button>
+        <button type="button" class="btn btn-secondary toolbar-btn" data-act="${state.bulk ? 'bulk-off' : 'bulk-on'}"
+          aria-pressed="${state.bulk}">${state.bulk ? 'إلغاء التحديد' : 'تحديد'}</button>
       </div>
+      <p class="wardrobe-count num">${list.length} قطعة${state.sort === 'least' ? '، الأقل لبسًا الأول' : ''}</p>
       ${active.length ? `<div class="active-filters" aria-label="الفلاتر الشغالة">
-        ${active.map(([act, label]) => `<button type="button" class="chip" data-act="clear-${act}" aria-label="شيل فلتر ${esc(label)}">${esc(label)} ✕</button>`).join('')}
-        <span class="muted small" style="align-self:center">${list.length} قطعة</span></div>`
-        : `<p class="wardrobe-count" style="margin-block-end:8px">${list.length} قطعة، الأقل لبسًا الأول</p>`}
+        ${active.map(([act, label]) => `<button type="button" class="chip" data-act="clear-${act}" aria-label="شيل فلتر ${esc(label)}">${esc(label)} ${icon('x')}</button>`).join('')}
+      </div>` : ''}
       ${washBar}
       ${grid}
       ${bulkBar}`;
@@ -222,9 +218,9 @@ export async function render(root, store, nav, params = {}) {
   }
 
   function filterSheet() {
-    const group = (title, chips) => `<div class="filter-group"><h3>${title}</h3><div class="chip-row">${chips}</div></div>`;
+    const group = (title, chips) => `<div class="filter-group"><h3 class="filter-group-title">${title}</h3><div class="chip-grid">${chips}</div></div>`;
     const sheet = store.openSheet(`
-      <h2 class="section-title" style="margin-top:0">فلاتر الدولاب</h2>
+      <h2 class="section-title sheet-title">فلاتر الدولاب</h2>
       ${group('العالم', [
         chip('world', 'all', 'الكل', state.world, countFor((i) => sid(i) !== 'archived')),
         ...worlds.map((w) => chip('world', w.id, w.label, state.world, countFor((i) => wid(i) === w.id && sid(i) !== 'archived'))),
@@ -236,9 +232,9 @@ export async function render(root, store, nav, params = {}) {
           countFor((i) => cid(i) === c.id && (state.world === 'all' || wid(i) === state.world))))].join(''))}
       ${group('الحالة', [chip('status', 'all', 'كل الحالات', state.status),
         ...STATUSES.map((x) => chip('status', x.id, x.label, state.status, countFor((i) => sid(i) === x.id)))].join(''))}
-      <div class="row" style="gap:12px">
-        <button type="button" class="btn btn-primary grow" data-apply>اعرض <span class="num">${filtered().length}</span> قطعة</button>
-        <button type="button" class="btn btn-outline" data-clear>مسح الكل</button>
+      <div class="sheet-footer">
+        <button type="button" class="btn btn-primary" data-apply>اعرض <span class="num">${filtered().length}</span> قطعة</button>
+        <button type="button" class="btn btn-tertiary" data-clear>مسح الكل</button>
       </div>`);
     sheet.el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
       const { act, id } = b.dataset;
@@ -255,25 +251,16 @@ export async function render(root, store, nav, params = {}) {
   }
 
   function bulkEditSheet() {
+    const field = (id, label, options) => `<div class="field"><label for="${id}">${label}</label>
+        <select class="input select" id="${id}">
+          <option value="">من غير تغيير</option>${options}</select></div>`;
     const sheet = store.openSheet(`
-      <h2 class="section-title" style="margin-top:0">عدّل ${state.selected.size} قطعة</h2>
-      <div class="field"><label for="b-season">الموسم</label>
-        <select class="input" id="b-season" style="min-height:52px;width:100%">
-          <option value="">من غير تغيير</option>${SEASONS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}
-        </select></div>
-      <div class="field"><label for="b-status">الحالة</label>
-        <select class="input" id="b-status" style="min-height:52px;width:100%">
-          <option value="">من غير تغيير</option>${STATUSES.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}
-        </select></div>
-      <div class="field"><label for="b-world">العالم</label>
-        <select class="input" id="b-world" style="min-height:52px;width:100%">
-          <option value="">من غير تغيير</option>${worlds.map((w) => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('')}
-        </select></div>
-      <div class="field"><label for="b-formality">الرسمية (1 لـ5)</label>
-        <select class="input" id="b-formality" style="min-height:52px;width:100%">
-          <option value="">من غير تغيير</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n}</option>`).join('')}
-        </select></div>
-      <button type="button" class="btn btn-primary" data-apply style="min-height:52px;width:100%;margin-top:12px">طبّق على المحدد</button>`);
+      <h2 class="section-title sheet-title">عدّل <span class="num">${state.selected.size}</span> قطعة</h2>
+      ${field('b-season', 'الموسم', SEASONS.map((s) => `<option value="${s.id}">${s.label}</option>`).join(''))}
+      ${field('b-status', 'الحالة', STATUSES.map((s) => `<option value="${s.id}">${s.label}</option>`).join(''))}
+      ${field('b-world', 'العالم', worlds.map((w) => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join(''))}
+      ${field('b-formality', 'الرسمية (1 لـ5)', [1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n}</option>`).join(''))}
+      <button type="button" class="btn btn-primary btn-block" data-apply>طبّق على المحدد</button>`);
     sheet.el.querySelector('[data-apply]').addEventListener('click', async () => {
       const season = sheet.el.querySelector('#b-season').value;
       const status = sheet.el.querySelector('#b-status').value;
@@ -292,14 +279,14 @@ export async function render(root, store, nav, params = {}) {
 
   function quickActions(item) {
     const sheet = store.openSheet(`
-      <h2 class="section-title" style="margin-top:0">${esc(item.name)}</h2>
-      <div style="display:grid;gap:12px">
-        <button type="button" class="btn btn-primary" data-q="wear" style="min-height:52px">لبسته النهاردة</button>
-        <button type="button" class="btn btn-outline" data-q="needs_wash" style="min-height:52px">يحتاج غسيل</button>
-        <button type="button" class="btn btn-outline" data-q="washing" style="min-height:52px">في الغسيل</button>
-        <button type="button" class="btn btn-outline" data-q="build" style="min-height:52px">ابنِ طقمًا حولها</button>
-        <button type="button" class="btn btn-outline" data-q="open" style="min-height:52px">افتح التفاصيل</button>
-        <button type="button" class="btn btn-outline" data-q="archive" style="min-height:52px">أرشفة</button>
+      <h2 class="section-title sheet-title">${esc(item.name)}</h2>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-primary" data-q="wear">لبسته النهاردة</button>
+        <button type="button" class="btn btn-secondary" data-q="needs_wash">يحتاج غسيل</button>
+        <button type="button" class="btn btn-secondary" data-q="washing">في الغسيل</button>
+        <button type="button" class="btn btn-secondary" data-q="build">ابنِ طقمًا حولها</button>
+        <button type="button" class="btn btn-secondary" data-q="open">افتح التفاصيل</button>
+        <button type="button" class="btn btn-tertiary" data-q="archive">أرشفة</button>
       </div>`);
     sheet.el.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', async () => {
       const q = b.dataset.q; sheet.close();
@@ -385,11 +372,11 @@ export async function render(root, store, nav, params = {}) {
       const n = state.selected.size;
       if (starting) {
         const sheet = store.openSheet(`
-          <div class="anim-wrap" style="text-align:center">${anim('ANIM-08')}</div>
-          <h2 class="section-title">ابدأ الغسيل لـ${n} قطعة</h2>
+          <div class="anim-wrap anim-center">${anim('ANIM-08')}</div>
+          <h2 class="section-title sheet-title">ابدأ الغسيل لـ<span class="num">${n}</span> قطعة</h2>
           <div class="field"><label for="wash-hours">يرجع نظيف بعد كام ساعة؟ (اختياري)</label>
-            <input class="input" id="wash-hours" type="number" inputmode="numeric" min="1" max="72" placeholder="سيبه فاضي لو هترجّعه بنفسك" style="min-height:52px;width:100%"></div>
-          <button type="button" class="btn btn-primary" data-go style="min-height:52px;width:100%;margin-top:12px">ابدأ الغسيل</button>`);
+            <input class="input" id="wash-hours" type="number" inputmode="numeric" min="1" max="72" placeholder="سيبه فاضي لو هترجّعه بنفسك"></div>
+          <button type="button" class="btn btn-primary btn-block" data-go>ابدأ الغسيل</button>`);
         sheet.el.querySelector('[data-go]').addEventListener('click', async () => {
           const h = Number(sheet.el.querySelector('#wash-hours').value);
           sheet.close();

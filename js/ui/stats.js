@@ -1,12 +1,13 @@
 // SCR-15 الإحصائيات وSCR-16 تقويم اللبس — FLOW-05 تسجيل بأثر رجعي، FLOW-08 إنقاذ منسية.
-// كل رقم من سجل اللبس وحده، ولا رسم زخرفي على الأرقام؛ ANIM-10 فقط لو الدولاب فارغ أصلًا.
+// v11 Part D: عنوان الشاشة في الهيدر وحده (لا تكرار في الجسم)، مقياس بطل واحد،
+// شبكة ثانوية متساوية الارتفاع، صفوف محاذاة (صورة+اسم+بيانات+فعل)،
+// أشرطة تتحرك بـ transform: scaleX من متغير --v (عقد CSS). صفر style= إلا متغيرات ديناميكية.
 import * as common from './common.js';
 import * as animMod from './anim.js';
 import * as repo from '../data/repo.js';
 
-const esc = common.esc || ((v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+const esc = common.esc || ((v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
-const itemTile = common.itemTile || (() => '');
 const statusBadge = common.statusBadge || (() => '');
 const anim = animMod.anim || (() => '');
 
@@ -46,12 +47,14 @@ function fmtDate(ds) {
   const [y, m, d] = ds.split('-').map(Number);
   return `${d} ${MONTHS[m - 1] || ''} ${y}`;
 }
-function tile(item) {
+function thumb(item) {
   // Art only: itemTile() is a <button>; nesting it inside another button
   // makes the browser split them and collapses the strip (overhaul P0).
   const hex = /^#[0-9a-f]{6}$/i.test(item.colorHex || '') ? item.colorHex : '#8a8f98';
-  if (item.photoId) return `<img class="piece" data-photo="${esc(item.photoId)}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:${hex}">`;
-  return `<span class="piece-art">${common.garmentArt(item)}</span>`;
+  if (item.photoId) {
+    return `<span class="tile-tray item-thumb"><img class="item-thumb-photo" data-photo="${esc(item.photoId)}" alt="" style="--tile-bg:${hex}"></span>`;
+  }
+  return `<span class="tile-tray item-thumb piece-art">${common.garmentArt(item)}</span>`;
 }
 function badge(store, item) {
   const html = safe(() => statusBadge(item), null);
@@ -85,15 +88,19 @@ export function render(root, store, nav, params = {}) {
   draw(root, store, nav);
 }
 
+function sectionHead(title, count = null) {
+  return `<div class="section-head"><h2 class="section-title">${esc(title)}</h2>${
+    count == null ? '' : `<span class="badge num">${count}</span>`}</div>`;
+}
+
 function draw(root, store, nav) {
   if (!store.items.length) {
     root.innerHTML = `
-      <h1 class="display-title">الإحصائيات</h1>
       <div class="empty-state">
         <div class="anim-wrap">${safe(() => anim('ANIM-10'), '')}</div>
         <p class="section-title">لسه ما فيش قطع هنا</p>
         <p class="muted">ضيف أول قطعة، وأول تسجيل لبس هيبدأ الإحصائيات.</p>
-        <button class="btn btn-primary" data-act="add" style="min-height:48px">صوّر أول قطعة</button>
+        <button class="btn btn-primary" data-act="add">صوّر أول قطعة</button>
       </div>`;
     root.querySelector('[data-act="add"]').addEventListener('click', () => nav.go('add', { mode: 'camera' }));
     return;
@@ -105,72 +112,97 @@ function draw(root, store, nav) {
   const neglected = active.filter((s) => s.neglected)
     .sort((a, b) => b.ratio - a.ratio || (b.daysSince || 0) - (a.daysSince || 0));
   const worn30 = active.filter((s) => s.worn30).length;
-  const rate30 = active.length ? Math.round((worn30 / active.length) * 100) : null;
+  const rate30 = active.length ? Math.round((worn30 / active.length) * 100) : 0;
   const longestGap = active.reduce((m, s) => Math.max(m, s.daysSince || 0), 0);
   const most = [...active].sort((a, b) => b.count - a.count).slice(0, 5);
   const least = [...active].filter((s) => s.count > 0).sort((a, b) => a.count - b.count || (b.daysSince || 0) - (a.daysSince || 0)).slice(0, 5);
   const cpw = active.filter((s) => s.costPerWear != null).sort((a, b) => a.costPerWear - b.costPerWear).slice(0, 5);
   const streak = wearStreak(store);
-  const possible = possibleOutfits(store);
+  const possible = possibleOutfits(store) ?? 0;
 
   root.innerHTML = `
-    <h1 class="display-title">الإحصائيات</h1>
-    ${!store.wearLog.length ? `<section class="card label-card">
-      <p class="section-title">لسه ما سجلتش لبس، أول تسجيل هيبدأ الإحصائيات</p>
-      <button class="btn btn-primary" data-act="today" style="min-height:48px">روح لليوم</button>
+    ${!store.wearLog.length ? `<section class="card stats-nudge">
+      <p class="stats-nudge-text">لسه ما سجلتش لبس، أول تسجيل هيبدأ الإحصائيات</p>
+      <button class="btn btn-primary" data-act="today">روح لليوم</button>
     </section>` : ''}
+
+    <section class="card stat-hero stats-hero" aria-label="نسبة التدوير في آخر 30 يوم">
+      <div class="stat-hero-main">
+        <strong class="stat-hero-num num">${rate30}<span class="stat-hero-unit">%</span></strong>
+        <div class="stat-hero-copy">
+          <p class="stat-hero-label">من دولابك اتلبس في آخر 30 يوم</p>
+          <p class="muted small"><span class="num">${worn30}</span> من <span class="num">${active.length}</span> قطعة نشطة ظهرت في سجل آخر 30 يوم</p>
+        </div>
+      </div>
+      <button class="icon-btn stat-hero-info" data-def="نسبة القطع النشطة اللي ظهرت في سجل اللبس خلال آخر 30 يوم. دوس أي رقم تحت لشرحه."
+        aria-label="شرح نسبة التدوير">${safe(() => icon('info'), 'شرح')}</button>
+    </section>
+
     <div class="stat-grid">
-      ${statCard(rate30 == null ? '—' : `${rate30}%`, 'اتلبست في آخر 30 يوم', `${worn30} من ${active.length} قطعة نشطة ظهرت في سجل آخر 30 يوم`)}
-      ${statCard(String(never.length), 'لم تُلبس أبدًا', 'قطع نشطة ما ظهرتش في أي سجل لبس لحد دلوقتي')}
-      ${statCard(active.length ? `${longestGap} يوم` : '—', 'أطول فجوة', 'أكبر عدد أيام من آخر لبس، أو من يوم الإضافة لو لم تُلبس أبدًا')}
-      ${statCard(String(store.wearLog.length), 'تسجيل لبس', 'كل سجلات اللبس المحفوظة، وهي مصدر كل الأرقام هنا')}
-      ${statCard(streak ? `${streak} ${streak === 1 ? 'يوم' : 'أيام'}` : '—', 'سلسلة التسجيل', 'أيام متتالية سجلت فيها لبس لحد النهاردة أو امبارح')}
-      ${statCard(possible == null ? '—' : String(possible), 'أطقم ممكنة تقريبًا', 'تقدير بضرب خيارات الأدوار النظيفة في كل عالم، مش عدّ لكل تركيبة لونية')}
+      ${statCard(never.length, 'قطعة', 'لم تُلبس أبدًا', 'قطع نشطة ما ظهرتش في أي سجل لبس لحد دلوقتي')}
+      ${statCard(longestGap, 'يوم', 'أطول فجوة', 'أكبر عدد أيام من آخر لبس، أو من يوم الإضافة لو لم تُلبس أبدًا')}
+      ${statCard(store.wearLog.length, 'تسجيل', 'تسجيلات اللبس', 'كل سجلات اللبس المحفوظة، وهي مصدر كل الأرقام هنا')}
+      ${statCard(streak, streak === 1 ? 'يوم' : 'أيام', 'سلسلة التسجيل', 'أيام متتالية سجلت فيها لبس لحد النهاردة أو امبارح')}
+      ${statCard(possible, 'طقم', 'أطقم ممكنة تقريبًا', 'تقدير بضرب خيارات الأدوار النظيفة في كل عالم، مش عدّ لكل تركيبة لونية', 'stat-card-wide')}
     </div>
 
-    <h2 class="section-title">منسيات تستاهل فرصة (${neglected.length})</h2>
-    ${neglected.length ? neglectedByWorld(store, neglected) : '<p class="muted">ما فيش قطع عدّت فترة إهمال عالمها، التدوير ماشي كويس.</p>'}
+    ${sectionHead('منسيات تستاهل فرصة', neglected.length)}
+    ${neglected.length ? neglectedByWorld(store, neglected)
+      : '<div class="card"><p class="muted">ما فيش قطع عدّت فترة إهمال عالمها، التدوير ماشي كويس.</p></div>'}
 
-    ${never.length ? `<h2 class="section-title">لم تُلبس أبدًا (${never.length})</h2>
-      ${never.slice(0, 10).map((s) => itemRow(store, s, s.daysSince != null ? `عندك من ${s.daysSince} يوم` : 'جديدة')).join('')}` : ''}
+    ${never.length ? `${sectionHead('لم تُلبس أبدًا', never.length)}
+      <div class="group-card row-list">${never.slice(0, 10).map((s) => itemRow(store, s, s.daysSince != null ? `عندك من ${s.daysSince} يوم` : 'جديدة')).join('')}</div>` : ''}
 
-    <h2 class="section-title">الأكثر لبسًا</h2>
-    ${most.some((s) => s.count) ? most.filter((s) => s.count).map((s) => itemRow(store, s, `اتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'} · آخر مرة ${fmtDate(s.last)}`)).join('') : '<p class="muted">لسه ما فيش لبس مسجل.</p>'}
-    ${least.length ? `<h2 class="section-title">الأقل لبسًا</h2>
-      ${least.map((s) => itemRow(store, s, `اتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'} · من ${s.daysSince} يوم`)).join('')}` : ''}
+    ${sectionHead('الأكثر لبسًا')}
+    ${most.some((s) => s.count)
+      ? `<div class="group-card row-list">${most.filter((s) => s.count).map((s) => itemRow(store, s, `اتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'} · آخر مرة ${fmtDate(s.last)}`)).join('')}</div>`
+      : '<div class="card"><p class="muted">لسه ما فيش لبس مسجل.</p></div>'}
+    ${least.length ? `${sectionHead('الأقل لبسًا')}
+      <div class="group-card row-list">${least.map((s) => itemRow(store, s, `اتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'} · من ${s.daysSince} يوم`)).join('')}</div>` : ''}
 
-    <h2 class="section-title">أحسن تكلفة لبسة</h2>
-    ${cpw.length ? cpw.map((s) => itemRow(store, s, `${s.costPerWear.toFixed(0)} جنيه للبسة · سعرها ${s.item.price} واتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'}`)).join('')
-      : '<p class="muted">ضيف سعر قطعة وسجل لبسها، وهنا هتشوف تكلفة اللبسة الواحدة. من غير سعر أو لبس الرقم شرطة مش صفر.</p>'}
+    ${sectionHead('أحسن تكلفة لبسة')}
+    ${cpw.length
+      ? `<div class="group-card row-list">${cpw.map((s) => itemRow(store, s, `${s.costPerWear.toFixed(0)} جنيه للبسة · سعرها ${s.item.price} واتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'}`)).join('')}</div>`
+      : '<div class="card"><p class="muted">ضيف سعر قطعة وسجل لبسها، وهنا هتشوف تكلفة اللبسة الواحدة.</p></div>'}
 
     ${repeatWarnings(store)}
-    ${distribution(store, active, 'category', 'توزيع الفئات', (s) => cLabel(store, cid(s.item)))}
-    ${distribution(store, active, 'world', 'توزيع العوالم', (s) => wLabel(store, wid(s.item)))}
-    ${distribution(store, active, 'color', 'توزيع الألوان', (s) => s.item.colorName || defName(store, 'colors', s.item.colorId) || 'بلا اسم لون')}
+    ${distribution(store, active, 'توزيع الفئات', (s) => cLabel(store, cid(s.item)))}
+    ${distribution(store, active, 'توزيع العوالم', (s) => wLabel(store, wid(s.item)))}
+    ${distribution(store, active, 'توزيع الألوان', (s) => s.item.colorName || defName(store, 'colors', s.item.colorId) || 'بلا اسم لون')}
     ${calendarHtml(store)}
   `;
   store.fillPhotos?.(root);
   wire(root, store, nav);
+  // Bars animate from scaleX(0): set the var after first paint so the
+  // transition actually runs instead of landing already full.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    root.querySelectorAll('.bar-fill[data-bar]').forEach((el) => {
+      el.style.setProperty('--v', el.dataset.bar);
+    });
+  }));
 }
 
-function statCard(value, label, definition) {
-  return `<button class="stat-card" data-def="${esc(definition)}" aria-label="${esc(label)}: ${esc(value)}. ${esc(definition)}"
-    style="min-height:48px;text-align:start;color:inherit;cursor:pointer">
-    <strong class="num" style="display:block;font-size:1.5rem">${esc(value)}</strong>
-    <span>${esc(label)}</span>
-    <span class="muted small" style="display:block">${esc(definition)}</span>
+// Secondary metric: numeral + unit on one baseline, label, definition pinned
+// to the card bottom so a row of cards shares one bottom edge.
+function statCard(value, unit, label, definition, extraClass = '') {
+  return `<button class="stat-card ${extraClass}" data-def="${esc(definition)}"
+    aria-label="${esc(label)}: ${value} ${esc(unit)}. ${esc(definition)}">
+    <span class="stat-card-value"><strong class="stat-num num">${value}</strong> <span class="stat-unit">${esc(unit)}</span></span>
+    <br><span class="stat-label">${esc(label)}</span><br>
+    <span class="stat-def muted small">${esc(definition)}</span>
   </button>`;
 }
 
+// One aligned row everywhere: thumb at inline-start, name+meta right beside
+// it (never stranded across an empty half), badge, then the action.
 function itemRow(store, s, sub, action = '') {
-  return `<div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
-    <button class="row grow" style="min-width:0" data-open="${esc(s.item.id)}" style="align-items:center;gap:12px;min-height:48px;background:none;border:0;color:inherit;cursor:pointer;text-align:start"
-      aria-label="افتح ${esc(s.item.name)}">
-      <span style="flex:0 0 48px">${tile(s.item)}</span>
-      <span class="grow"><strong>${esc(s.item.name)}</strong><br>
-      <span class="muted small">${esc(wLabel(store, wid(s.item)))} · ${esc(sub)}</span></span>
-      ${badge(store, s.item)}
+  return `<div class="list-row item-row">
+    ${thumb(s.item)}
+    <button class="row-main item-row-main" data-open="${esc(s.item.id)}" aria-label="افتح ${esc(s.item.name)}">
+      <span class="row-title item-row-name">${esc(s.item.name)}</span><br>
+      <span class="row-sub item-row-meta">${esc(wLabel(store, wid(s.item)))} · ${esc(sub)}</span>
     </button>
+    ${badge(store, s.item)}
     ${action}
   </div>`;
 }
@@ -178,19 +210,21 @@ function itemRow(store, s, sub, action = '') {
 function neglectedByWorld(store, neglected) {
   const worlds = [...new Set(neglected.map((s) => wid(s.item)))];
   return worlds.map((w) => `
-    <h3 class="section-title">${esc(wLabel(store, w))} · فترة الإهمال ${neglectDaysFor(store, w)} يوم</h3>
+    <h3 class="section-subtitle">${esc(wLabel(store, w))} · فترة الإهمال <span class="num">${neglectDaysFor(store, w)}</span> يوم</h3>
+    <div class="group-card row-list">
     ${neglected.filter((s) => wid(s.item) === w).map((s) => {
       const st = sid(s.item);
       const sub = s.never
         ? `لم تُلبس أبدًا · عندك من ${s.daysSince} يوم`
         : `ما اتلبستش من ${s.daysSince} يوم · آخر مرة ${fmtDate(s.last)}`;
       const action = st === 'clean'
-        ? `<button class="btn btn-primary" data-build="${esc(s.item.id)}" style="min-height:48px;flex:0 0 auto">ابنِ حولها</button>`
+        ? `<button class="btn btn-primary btn-sm item-row-action" data-build="${esc(s.item.id)}">ابنِ حولها</button>`
         : st === 'stored'
-          ? `<button class="btn btn-outline" data-restore="${esc(s.item.id)}" style="min-height:48px;flex:0 0 auto">رجّعها من التخزين</button>`
-          : `<button class="btn btn-outline" data-fix="${esc(s.item.id)}" style="min-height:48px;flex:0 0 auto">عالج حالتها</button>`;
+          ? `<button class="btn btn-outline btn-sm item-row-action" data-restore="${esc(s.item.id)}">رجّعها من التخزين</button>`
+          : `<button class="btn btn-outline btn-sm item-row-action" data-fix="${esc(s.item.id)}">عالج حالتها</button>`;
       return itemRow(store, s, sub + (s.ratio >= 2 ? ' · منسية من زمان' : ''), action);
-    }).join('')}`).join('');
+    }).join('')}
+    </div>`).join('');
 }
 
 function wearStreak(store) {
@@ -239,33 +273,38 @@ function repeatWarnings(store) {
   const repeated = [...byKey.values()].filter((rows) => rows.length >= 2)
     .sort((a, b) => b.length - a.length).slice(0, 5);
   if (!repeated.length) return '';
-  return `<h2 class="section-title">تنبيه تكرار أطقم</h2>
+  return `${sectionHead('تنبيه تكرار أطقم', repeated.length)}
+    <div class="stack">
     ${repeated.map((rows) => {
       const names = arr(rows[0].itemIds).map((id) => store.items.find((i) => i.id === id)?.name).filter(Boolean);
       const outfit = store.outfits.find((o) => o.id === rows[0].outfitId);
-      return `<div class="card label-card">
+      return `<div class="card repeat-card">
         <strong>${esc(outfit?.name || names.join(' + ') || 'طقم متكرر')}</strong>
-        <p class="muted">اتلبس ${rows.length} مرات في آخر 14 يوم: ${rows.map((r) => fmtDate(r.date)).join('، ')}. جرّب تبدّل قطعة منه المرة الجاية.</p>
+        <p class="muted">اتلبس <span class="num">${rows.length}</span> مرات في آخر <span class="num">14</span> يوم: ${rows.map((r) => fmtDate(r.date)).join('، ')}. جرّب تبدّل قطعة منه المرة الجاية.</p>
       </div>`;
-    }).join('')}`;
+    }).join('')}
+    </div>`;
 }
 
-function distribution(store, active, _kind, title, labelOf) {
+function distribution(store, active, title, labelOf) {
   if (!active.length) return '';
   const counts = new Map();
   active.forEach((s) => { const l = labelOf(s); counts.set(l, (counts.get(l) || 0) + 1); });
   const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const max = rows[0][1];
-  return `<h2 class="section-title">${esc(title)}</h2>
-    <div style="display:grid;gap:12px">
-    ${rows.map(([label, n]) => `<div>
-      <div class="row" style="justify-content:space-between;min-height:48px;align-items:center">
-        <span>${esc(label)}</span><strong class="num">${n} قطعة · ${Math.round((n / active.length) * 100)}%</strong>
-      </div>
-      <div aria-hidden="true" style="height:8px;border-radius:99px;background:var(--border,#e3e6ea);overflow:hidden">
-        <div style="height:100%;width:${Math.round((n / max) * 100)}%;background:var(--primary,#0a6b5e);border-radius:99px"></div>
-      </div>
-    </div>`).join('')}
+  return `${sectionHead(title)}
+    <div class="card dist-list">
+    ${rows.map(([label, n]) => {
+      const share = Math.round((n / active.length) * 100);
+      const fill = Math.max(0, Math.min(1, n / max)).toFixed(3);
+      return `<div class="bar-row">
+        <span class="bar-label">${esc(label)} <span class="muted num">${n}</span></span>
+        <span class="bar bar-track" role="img" aria-label="${esc(label)}: ${n} قطعة، ${share} بالمئة">
+          <span class="bar-fill" data-bar="${fill}" style="--v:0"></span>
+        </span>
+        <strong class="bar-value num">${share}%</strong>
+      </div>`;
+    }).join('')}
     </div>`;
 }
 
@@ -283,55 +322,57 @@ function calendarHtml(store) {
     byDate.get(w.date).push(w);
   });
   const cells = [];
-  for (let i = 0; i < firstDow; i += 1) cells.push('<span aria-hidden="true"></span>');
+  for (let i = 0; i < firstDow; i += 1) cells.push('<span class="cal-blank" aria-hidden="true"></span>');
   for (let d = 1; d <= daysInMonth; d += 1) {
     const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const rows = byDate.get(ds) || [];
     const isToday = ds === store.today;
     const selected = ds === S.selectedDay;
-    cells.push(`<button class="cal-day" data-day="${ds}" aria-pressed="${selected}"
-      aria-label="${d} ${MONTHS[month]}${rows.length ? `، ${rows.length} تسجيل لبس` : '، بلا تسجيل'}${isToday ? '، النهاردة' : ''}"
-      style="min-height:48px;min-width:48px;color:inherit;cursor:pointer;border-radius:12px;
-      border:${selected ? '3px solid var(--primary,#0a6b5e)' : '1px solid var(--border,#e3e6ea)'};
-      background:${isToday ? 'var(--surface-muted,rgba(10,107,94,.08))' : 'transparent'}">
-      <span class="num" style="display:block;font-weight:${isToday ? '700' : '400'}">${d}</span>
-      ${rows.length ? `<span class="small" aria-hidden="true">${'●'.repeat(Math.min(rows.length, 3))}</span>` : ''}
+    const cls = ['cal-day', rows.length ? 'has-wear' : '', isToday ? 'today' : '', selected ? 'is-selected' : '']
+      .filter(Boolean).join(' ');
+    cells.push(`<button class="${cls}" data-day="${ds}" aria-pressed="${selected}"
+      aria-label="${d} ${MONTHS[month]}${rows.length ? `، ${rows.length} تسجيل لبس` : '، بلا تسجيل'}${isToday ? '، النهاردة' : ''}">
+      <span class="cal-day-num num">${d}</span>
     </button>`);
   }
-  return `<h2 class="section-title">تقويم اللبس</h2>
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <button class="btn btn-outline" data-cal="-1" aria-label="الشهر اللي فات" style="min-width:48px;min-height:48px">${safe(() => icon('caret-right'), 'السابق')}</button>
-      <strong>${MONTHS[month]} ${year}</strong>
-      <button class="btn btn-outline" data-cal="1" aria-label="الشهر اللي جاي" style="min-width:48px;min-height:48px" ${S.monthOffset >= 0 ? 'disabled' : ''}>${safe(() => icon('caret-left'), 'التالي')}</button>
+  return `${sectionHead('تقويم اللبس')}
+    <div class="card calendar-card">
+      <div class="calendar-head">
+        <button class="icon-btn" data-cal="-1" aria-label="الشهر اللي فات">${safe(() => icon('caret-right'), 'السابق')}</button>
+        <h3 class="section-title calendar-month">${MONTHS[month]} <span class="num">${year}</span></h3>
+        <button class="icon-btn" data-cal="1" aria-label="الشهر اللي جاي" ${S.monthOffset >= 0 ? 'disabled' : ''}>${safe(() => icon('caret-left'), 'التالي')}</button>
+      </div>
+      <div class="calendar-weekdays" aria-hidden="true">
+        ${WEEKDAYS.map((d) => `<span>${d.slice(0, 3)}</span>`).join('')}
+      </div>
+      <div class="calendar-grid">${cells.join('')}</div>
     </div>
-    <div class="calendar-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:8px">
-      ${WEEKDAYS.map((d) => `<span class="muted small" style="text-align:center">${d.slice(0, 3)}</span>`).join('')}
-      ${cells.join('')}
-    </div>
-    ${S.selectedDay ? dayDetail(store, S.selectedDay) : '<p class="muted">المس أي يوم عشان تشوف سجلاته أو تسجل لبس بأثر رجعي.</p>'}`;
+    ${S.selectedDay ? dayDetail(store, S.selectedDay) : '<p class="hint">المس أي يوم عشان تشوف سجلاته أو تسجل لبس بأثر رجعي.</p>'}`;
 }
 
 function dayDetail(store, ds) {
   const rows = arr(store.wearLog).filter((w) => w.date === ds);
-  return `<section class="card label-card" aria-live="polite">
-    <h3 class="section-title">${esc(fmtDate(ds))}${ds === store.today ? ' · النهاردة' : ''}</h3>
-    ${rows.length ? rows.map((w) => {
+  return `<section class="card day-detail" aria-live="polite">
+    <div class="section-head"><h3 class="section-title">${esc(fmtDate(ds))}${ds === store.today ? ' · النهاردة' : ''}</h3></div>
+    ${rows.length ? `<div class="group-card row-list">${rows.map((w) => {
       const names = arr(w.itemIds).map((id) => store.items.find((i) => i.id === id)?.name || 'قطعة اتحذفت');
       const outfit = store.outfits.find((o) => o.id === w.outfitId);
-      return `<div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
-        <span class="grow"><strong>${esc(outfit?.name || wLabel(store, w.world ?? w.worldId))}</strong><br>
-        <span class="muted small">${esc(names.join(' + '))}</span></span>
-        <button class="btn btn-danger" data-delwear="${esc(w.id)}" style="min-height:48px">احذف السجل</button>
+      return `<div class="list-row item-row">
+        <span class="row-main">
+          <span class="row-title item-row-name">${esc(outfit?.name || wLabel(store, w.world ?? w.worldId))}</span><br>
+          <span class="row-sub item-row-meta">${esc(names.join(' + '))}</span>
+        </span>
+        <button class="btn btn-danger item-row-action" data-delwear="${esc(w.id)}">احذف السجل</button>
       </div>`;
-    }).join('') : '<p class="muted">ما فيش لبس مسجل في اليوم ده.</p>'}
-    ${store.outfits.length ? `<div class="field">
+    }).join('')}</div>` : '<p class="muted">ما فيش لبس مسجل في اليوم ده.</p>'}
+    ${store.outfits.length ? `<div class="field retro-field">
       <label for="retro-outfit">سجّل طقم محفوظ في اليوم ده</label>
-      <div class="row" style="gap:12px;flex-wrap:wrap">
-        <select class="input grow" id="retro-outfit" style="min-height:48px">
+      <div class="row retro-row">
+        <select class="input grow" id="retro-outfit">
           <option value="">اختار طقم</option>
           ${store.outfits.map((o) => `<option value="${esc(o.id)}" ${S.retroOutfitId === o.id ? 'selected' : ''}>${esc(o.name)} · ${esc(wLabel(store, o.world ?? o.worldId))}</option>`).join('')}
         </select>
-        <button class="btn btn-primary" data-act="retro" style="min-height:48px">سجّله</button>
+        <button class="btn btn-primary" data-act="retro">سجّله</button>
       </div>
       <p class="hint">التسجيل بأثر رجعي بيحدّث كل الإحصائيات فورًا.</p>
     </div>` : '<p class="hint">احفظ طقم الأول عشان تقدر تسجله في أي يوم من هنا.</p>'}

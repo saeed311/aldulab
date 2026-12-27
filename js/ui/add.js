@@ -64,31 +64,37 @@ export async function render(root, store, nav, params = {}) {
   let idx = 0;
 
   function pickerHtml() {
+    // v11: no body title (shell header owns it) — stage preview, then the
+    // three ways in as equal list rows, then compact tips that add new
+    // information instead of repeating the rows.
+    const choice = (inner, ic, title, desc, extra = '') => `
+        <label class="choice-row row" ${extra}>
+          ${icon(ic)}
+          <span class="row-main"><span class="row-title">${title}</span><br><span class="row-sub">${desc}</span></span>
+          <span class="row-chevron" aria-hidden="true">${icon('caret-left')}</span>
+          ${inner}
+        </label>`;
     return `
-    <section>
-      <h2 class="display-title" style="margin-top:8px">ضيف قطعة</h2>
-      ${firstTime ? `<div class="card" style="text-align:center">
-          <div class="anim-wrap">${anim('ANIM-02')}</div>
-          <p>خلفية سادة وإضاءة نهار وقطعة واحدة تملأ الصورة، كده اللون يطلع أقرب للحقيقي.</p>
-        </div>` : ''}
-      <div style="display:grid;gap:12px;margin-top:12px">
-        <label class="btn btn-primary" style="min-height:60px;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer">
-          ${icon('camera')} صوّر قطعة
-          <input type="file" accept="image/*" capture="environment" id="in-camera" hidden>
-        </label>
-        <label class="btn btn-outline" style="min-height:60px;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer">
-          ${icon('image-square')} من المعرض (حتى ${MAX_BATCH} صورة مرة واحدة)
-          <input type="file" accept="image/*" multiple id="in-gallery" hidden>
-        </label>
-        <button type="button" class="btn btn-outline" id="btn-manual" style="min-height:60px">إضافة يدوية من غير صورة</button>
+    <section >
+      <div class="add-stage">
+        <div class="anim-wrap">${anim('ANIM-02')}</div>
+        <p class="muted">قطعة واحدة تملأ الصورة على خلفية سادة، كده اللون يطلع أقرب للحقيقي.</p>
       </div>
-      <p class="hint" style="margin-top:12px">الصورة بتتصغّر ويتاخد لونها على موبايلك بس، من غير ما تطلع بره الجهاز ومن غير حساب. اللون والاسم اقتراح من عيّنة الصورة، وانت اللي بتأكد العالم والفئة بلمسة.</p>
-      <div class="card" style="margin-top:16px">
-        <h3 class="section-title" style="margin-top:0">عشان اللون يطلع مظبوط</h3>
-        <div class="tip-row">${icon('sun')} إضاءة نهار وخلفية سادة، والقطعة تملأ الصورة.</div>
-        <div class="tip-row">${icon('palette')} اللون والاسم اقتراح من الصورة، وتقدر تعدّلهم وتختار أيقونة بلونك قبل الحفظ.</div>
-        <div class="tip-row">${icon('image-square')} من المعرض تقدر تضيف حتى ${MAX_BATCH} صورة مرة واحدة وتراجعهم دفعة واحدة.</div>
+      <div class="add-choices" role="group" aria-label="طرق إضافة قطعة">
+        ${choice('<input type="file" accept="image/*" capture="environment" id="in-camera" class="sr-only">',
+          'camera', 'صوّر قطعة', 'بالكاميرا دلوقتي، واللون والاسم هيتقترحوا من الصورة')}
+        ${choice(`<input type="file" accept="image/*" multiple id="in-gallery" class="sr-only">`,
+          'image-square', 'من المعرض', `حتى <span class="num">${MAX_BATCH}</span> صورة مرة واحدة، وتراجعهم دفعة واحدة`)}
+        <button type="button" class="choice-row row" id="btn-manual">
+          ${icon('pencil-simple')}
+          <span class="row-main"><span class="row-title">إضافة يدوية</span><br><span class="row-sub">من غير صورة، بأيقونة تتلون بلون القطعة</span></span>
+          <span class="row-chevron" aria-hidden="true">${icon('caret-left')}</span>
+        </button>
       </div>
+      <ul class="stack-list">
+        <li class="tip-row">${icon('sun')}<span>إضاءة نهار وخلفية سادة عشان اللون يطلع مظبوط.</span></li>
+        <li class="tip-row">${icon('shield-check')}<span>الصورة بتتصغّر ويتاخد لونها على موبايلك بس، من غير حساب ومن غير ما تطلع بره الجهاز.</span></li>
+      </ul>
       <div id="add-status" aria-live="polite"></div>
     </section>`;
   }
@@ -101,96 +107,115 @@ export async function render(root, store, nav, params = {}) {
   function reviewHtml() {
     const d = drafts[idx];
     const batch = drafts.length > 1;
-    const chipRow = (act, list, cur) => `<div class="chip-row" style="display:flex;gap:12px;flex-wrap:wrap">
-      ${list.map((x) => `<button type="button" class="chip" data-act="${act}" data-id="${esc(x.id)}" aria-pressed="${cur === x.id}"
-        style="min-height:48px;${cur === x.id ? 'background:var(--primary,#0a6b5e);color:var(--on-primary,#fff)' : ''}">${esc(x.label)}</button>`).join('')}</div>`;
+    // Single-select groups: segmented = equal-width grid (world/season/
+    // formality); chip-grid = equal cells for the longer category lists.
+    const segmented = (act, list, cur, label) => `<div class="segmented" role="group" aria-label="${esc(label)}">
+      ${list.map((x) => `<button type="button" class="segmented-option" data-act="${act}" data-id="${esc(x.id)}"
+        aria-pressed="${cur === x.id}"${x.aria ? ` aria-label="${esc(x.aria)}"` : ''}>${esc(x.label)}</button>`).join('')}</div>`;
+    const chipGrid = (act, list, cur, label) => `<div class="chip-grid" role="group" aria-label="${esc(label)}">
+      ${list.map((x) => `<button type="button" class="chip" data-act="${act}" data-id="${esc(x.id)}"
+        aria-pressed="${cur === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+    const field = (label, control, hint = '') => `
+      <div class="field">
+        <div class="section-head"><h3 class="field-label">${label}</h3></div>
+        ${control}${hint ? `<p class="hint">${hint}</p>` : ''}
+      </div>`;
     const ready = d.world && d.category && d.name.trim();
     const allReady = drafts.every((x) => x.error || (x.world && x.category && x.name.trim()));
+    const saveReady = batch ? allReady : ready;
+    const saveReason = saveReady ? '' : 'اختار العالم والفئة الأول، واكتب اسم للقطعة.';
 
     return `
-    <section>
-      <div class="row" style="align-items:center;gap:12px;margin-top:8px">
-        <h2 class="display-title grow" style="margin:0">${batch ? 'مراجعة الدفعة' : 'مراجعة القطعة'}</h2>
+    <section >
+      <div class="section-head row">
+        <h2 class="section-title grow">${batch ? 'مراجعة الدفعة' : 'مراجعة القطعة'}</h2>
         ${batch ? `<span class="badge num">${idx + 1} من ${drafts.length}</span>` : ''}
       </div>
-      <div class="tape-ruler" aria-hidden="true" style="height:6px;margin:10px 0;background:repeating-linear-gradient(90deg,var(--border,#ddd) 0 2px,transparent 2px 14px)"></div>
 
       ${d.error ? `<div class="card" role="alert"><p>${esc(d.error)}</p>
-          <button type="button" class="btn btn-outline" data-act="drop" style="min-height:48px">شيل الصورة دي وكمل بالباقي</button></div>`
+          <button type="button" class="btn btn-secondary btn-outline" data-act="drop">شيل الصورة دي وكمل بالباقي</button></div>`
       : `
-      <div class="card label-card">
+      <div class="add-stage">
         ${d.previewUrl
-          ? `<img src="${esc(d.previewUrl)}" alt="صورة القطعة" id="draft-photo" style="width:100%;max-height:40dvh;object-fit:cover;border-radius:12px;display:block">`
+          ? `<img src="${esc(d.previewUrl)}" alt="صورة القطعة، المس عند اللون الصح لتصحيحه" id="draft-photo">`
           : common.garmentArt({ category: d.category, subcategory: d.subcategory, colorHex: d.colorHex, iconId: d.iconId }, 'garment-art-lg')}
-        <div class="row" style="align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
-          <span style="width:40px;height:40px;border-radius:10px;background:${esc(d.colorHex || '#ccc')};border:1px solid var(--border,#ddd);flex:none"></span>
-          <div class="grow">
-            <div>${esc(d.colorName || 'لون من الصورة')}</div>
-            <div class="muted small">لون مقترح من عيّنة الصورة على جهازك${d.previewUrl ? '، المس على الصورة عند اللون الصح لتصحيحه' : ''}</div>
-          </div>
-          <label class="small muted">غيّر اللون
-            <input type="color" id="d-color" value="${esc(d.colorHex || '#888888')}" style="width:56px;height:48px;padding:0;border:0;background:none;vertical-align:middle">
-          </label>
-        </div>
-        ${(d.secondaryColors || []).length ? `<p class="small muted">ألوان تانية ظهرت في الصورة: ${d.secondaryColors.map((c) =>
-          `<span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;background:${esc(c.hex)};border:1px solid var(--border,#ddd)"></span> ${esc(c.name || '')}`).join(' · ')}</p>` : ''}
-      </div>
-
-      <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:12px">
-        <button type="button" class="btn btn-outline grow" data-act="pick-icon" style="min-height:52px">${icon('palette')} اختار أيقونة${d.iconId ? `: ${esc(garmentIconLabel(d.iconId))}` : ''}</button>
-        <label class="btn btn-outline grow" style="min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center">
-          ${icon('image-square')} ${d.previewUrl ? 'غيّر الصورة' : 'ارفع صورة من عندك'}
-          <input type="file" accept="image/*" id="draft-photo-input" hidden>
-        </label>
-        ${d.previewUrl ? '<button type="button" class="btn btn-outline grow" data-act="remove-photo" style="min-height:52px">شيل الصورة وارجع للأيقونة</button>' : ''}
-        ${d.iconId ? '<button type="button" class="btn btn-outline grow" data-act="default-icon" style="min-height:52px">الافتراضي حسب النوع</button>' : ''}
       </div>
       <p class="hint">${d.previewUrl
-        ? 'الصورة هي المعروضة؛ اختيار أيقونة هيشيل الصورة من العرض.'
+        ? 'المس على الصورة عند اللون الصح لتصحيحه. اختيار أيقونة هيشيل الصورة من العرض.'
         : d.iconId
           ? `الأيقونة المختارة: «${esc(garmentIconLabel(d.iconId))}» بلون القطعة.`
           : `الأيقونة الافتراضية حسب النوع: «${esc(garmentIconLabel(defaultGarmentIcon(d.category, d.subcategory)))}».`}</p>
 
-      <h3 class="section-title">العالم</h3>
-      ${chipRow('world', worlds, d.world)}
-      <h3 class="section-title">الفئة</h3>
-      ${chipRow('cat', cats, d.category)}
-      ${d.category && subsFor(d.category).length ? `<div style="height:8px"></div>
-        ${chipRow('sub', subsFor(d.category).map((s) => ({ id: s, label: s })), d.subcategory)}` : ''}
+      ${field('العالم', segmented('world', worlds, d.world, 'العالم'))}
+      ${field('الفئة', chipGrid('cat', cats, d.category, 'الفئة'))}
+      ${d.category && subsFor(d.category).length
+        ? field('النوع', chipGrid('sub', subsFor(d.category).map((x) => ({ id: x, label: x })), d.subcategory, 'النوع'))
+        : ''}
 
-      <div class="field" style="margin-top:16px">
-        <label for="d-name">الاسم</label>
-        <input class="input" id="d-name" value="${esc(d.name)}" maxlength="80" style="min-height:52px;width:100%"
+      <div class="field field">
+        <label class="field-label" for="d-name">الاسم</label>
+        <input class="input" id="d-name" value="${esc(d.name)}" maxlength="80"
           placeholder="${d.world && d.category ? '' : 'اختار العالم والفئة الأول'}">
       </div>
 
-      <div class="row" style="gap:16px;flex-wrap:wrap;align-items:start">
-        <div><div class="small muted" style="margin-bottom:4px">الموسم</div>${chipRow('season', SEASONS, d.season)}</div>
-        <div><div class="small muted" style="margin-bottom:4px">الرسمية</div>
-          ${chipRow('formality', [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: String(n) })), String(d.formality))}</div>
-      </div>
-
-      <div class="field" style="margin-top:16px">
-        <label for="d-copies">عندي منها كذا نسخة</label>
-        <div class="row" style="align-items:center;gap:12px">
-          <button type="button" class="btn btn-outline" data-act="copies-" aria-label="قلل النسخ" style="min-width:52px;min-height:52px">−</button>
-          <input class="input num" id="d-copies" type="number" inputmode="numeric" min="1" max="30" value="${d.copies}" style="min-height:52px;width:90px;text-align:center">
-          <button type="button" class="btn btn-outline" data-act="copies+" aria-label="زوّد النسخ" style="min-width:52px;min-height:52px">+</button>
-          <span class="hint">كل نسخة ليها حالتها وسجلها لوحدها</span>
+      ${field('اللون والأيقونة', `
+        <div class="color-row row">
+          <label class="swatch swatch-custom" data-swatch-custom
+            style="background:${esc(d.colorHex || '#888888')}" title="غيّر اللون">
+            <input type="color" id="d-color" class="sr-only" value="${esc(d.colorHex || '#888888')}"
+              aria-label="غيّر لون القطعة">
+            <span class="swatch-check" aria-hidden="true">${icon('palette')}</span>
+          </label>
+          <span class="row-main"><span class="row-title" id="d-color-name">${esc(d.colorName || 'لون من الصورة')}</span>
+          <span class="row-sub">لون مقترح من عيّنة الصورة على جهازك، والمس الدايرة لتغييره</span></span>
         </div>
+        ${(d.secondaryColors || []).length ? `<div class="swatch-row" aria-label="ألوان تانية ظهرت في الصورة">
+          <span class="muted small">ألوان تانية في الصورة:</span>
+          ${d.secondaryColors.map((c) => `<span class="swatch swatch-sm" style="background:${esc(c.hex)}"
+            role="img" aria-label="${esc(c.name || 'لون إضافي')}"></span>
+            <span class="small">${esc(c.name || '')}</span>`).join('')}
+        </div>` : ''}
+        <div class="row-actions">
+          <button type="button" class="btn btn-secondary btn-outline" data-act="pick-icon">${icon('palette')} اختار أيقونة${d.iconId ? `: ${esc(garmentIconLabel(d.iconId))}` : ''}</button>
+          <label class="btn btn-secondary btn-outline file-btn">
+            ${icon('image-square')} ${d.previewUrl ? 'غيّر الصورة' : 'ارفع صورة من عندك'}
+            <input type="file" accept="image/*" id="draft-photo-input" class="sr-only">
+          </label>
+          ${d.previewUrl ? '<button type="button" class="btn btn-tertiary btn-ghost" data-act="remove-photo">شيل الصورة وارجع للأيقونة</button>' : ''}
+          ${d.iconId ? '<button type="button" class="btn btn-tertiary btn-ghost" data-act="default-icon">الافتراضي حسب النوع</button>' : ''}
+        </div>`)}
+
+      ${field('الموسم', segmented('season', SEASONS, d.season, 'الموسم'))}
+      ${field('الرسمية', segmented('formality',
+        [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: String(n), aria: `رسمية ${n} من 5` })),
+        String(d.formality), 'الرسمية من 1 إلى 5'),
+        'من <span class="num">1</span> (كاجوال خالص) إلى <span class="num">5</span> (رسمي خالص).')}
+
+      <div class="field field">
+        <label class="field-label" for="d-copies">عندي منها كذا نسخة</label>
+        <div class="stepper row">
+          <button type="button" class="btn btn-secondary btn-outline stepper-btn" data-act="copies-" aria-label="قلل النسخ">−</button>
+          <input class="input num stepper-input" id="d-copies" type="number" inputmode="numeric" min="1" max="30" value="${d.copies}">
+          <button type="button" class="btn btn-secondary btn-outline stepper-btn" data-act="copies+" aria-label="زوّد النسخ">+</button>
+        </div>
+        <p class="hint">كل نسخة ليها حالتها وسجلها لوحدها.</p>
       </div>`}
 
-      ${batch ? `<div class="row" style="gap:12px;margin-top:16px;flex-wrap:wrap">
-          <button type="button" class="btn btn-outline grow" data-act="prev" style="min-height:52px" ${idx === 0 ? 'disabled' : ''}>السابق</button>
-          <button type="button" class="btn btn-outline grow" data-act="next" style="min-height:52px" ${idx >= drafts.length - 1 ? 'disabled' : ''}>التالي</button>
-          <button type="button" class="btn btn-outline grow" data-act="apply-rest" style="min-height:52px" ${ready ? '' : 'disabled'}>طبّق العالم والفئة على الباقي</button>
+      ${batch ? `<div class="review-batch">
+          <button type="button" class="btn btn-secondary btn-outline" data-act="prev" ${idx === 0 ? 'disabled' : ''}>السابق</button>
+          <button type="button" class="btn btn-secondary btn-outline" data-act="next" ${idx >= drafts.length - 1 ? 'disabled' : ''}>التالي</button>
+          <button type="button" class="btn btn-secondary btn-outline" data-act="apply-rest" ${ready ? '' : 'disabled'}>طبّق العالم والفئة على الباقي</button>
         </div>` : ''}
 
-      <button type="button" class="btn btn-primary" data-act="save" style="min-height:56px;width:100%;margin-top:16px"
-        ${batch ? (allReady ? '' : 'disabled') : (ready ? '' : 'disabled')}>
-        ${batch ? `احفظ الكل (${drafts.filter((x) => !x.error).length})` : 'احفظ القطعة'}</button>
-      ${!(batch ? allReady : ready) ? '<p class="hint">اختار العالم والفئة الأول، واكتب اسم للقطعة.</p>' : ''}
-      <button type="button" class="btn btn-outline" data-act="cancel" style="min-height:52px;width:100%;margin-top:8px">إلغاء</button>
+      <div class="action-bar">
+        ${saveReason ? `<p class="action-bar-note" id="save-reason" aria-live="polite">${saveReason}</p>` : '<p class="action-bar-note" id="save-reason" aria-live="polite" hidden></p>'}
+        <div class="action-bar-row row">
+          <button type="button" class="btn btn-tertiary btn-ghost" data-act="cancel">إلغاء</button>
+          <button type="button" class="btn btn-primary grow" data-act="save" ${saveReady ? '' : 'disabled'}
+            ${saveReady ? '' : 'aria-describedby="save-reason"'}>
+            ${batch ? `احفظ الكل (<span class="num">${drafts.filter((x) => !x.error).length}</span>)` : 'احفظ القطعة'}</button>
+        </div>
+      </div>
     </section>`;
   }
 
@@ -301,6 +326,7 @@ export async function render(root, store, nav, params = {}) {
         // الأيقونة تتلون فورًا بنفس اللون اللي اختاره، من غير إعادة رسم
         // تقفل منتقي ألوان النظام.
         d.colorHex = e.target.value;
+        const sw = root.querySelector('[data-swatch-custom]'); if (sw) sw.style.background = d.colorHex;
         const vars = common.garmentColorVars(d.colorHex);
         root.querySelectorAll('.garment-art').forEach((art) => {
           for (const [k, v] of Object.entries(vars)) art.style.setProperty(k, v);
@@ -347,6 +373,13 @@ export async function render(root, store, nav, params = {}) {
       if (!btn) return;
       const ok = drafts.every((x) => x.error || (x.world && x.category && x.name.trim()));
       btn.disabled = !ok;
+      const reason = root.querySelector('#save-reason');
+      if (reason) {
+        reason.hidden = ok;
+        reason.textContent = ok ? '' : 'اختار العالم والفئة الأول، واكتب اسم للقطعة.';
+      }
+      if (ok) btn.removeAttribute('aria-describedby');
+      else btn.setAttribute('aria-describedby', 'save-reason');
     }
   }
 

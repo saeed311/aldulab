@@ -1,12 +1,18 @@
-// main.js — app shell + store for «الدولاب» (wardrobe PWA, Arabic RTL, on-device only)
-// Architecture: store={items,outfits,wearLog,rules,settings,photoIds,refresh,toast,
-//   confirm,openSheet,photoUrl,fillPhotos,applyTheme}; nav={go,back};
-// screens today/wardrobe/outfits/stats/settings/item/add, each render(root,store,nav,params).
+// main.js — app shell + store for «الدولاب» v11 (Arabic RTL, on-device only)
+// The shell markup lives ONCE in index.html; this file only wires it.
+// Architecture: store={items,outfits,wearLog,rules,settings,photoIds,today,
+//   refresh,applyTheme,setSound,soundOn,toast,confirm,openSheet,photoUrl,
+//   fillPhotos,nav}; nav={go,back,replace,current};
+// screens today/wardrobe/outfits/stats/settings/item/add,
+// each render(root,store,nav,params). Header owns the screen title;
+// screens must not repeat it. See css/components.css class catalog.
 
 import * as repo from './data/repo.js';
 import { createRouter, TAB_SCREENS } from './router.js';
 import * as common from './ui/common.js';
 import * as animMod from './ui/anim.js';
+import * as motion from './ui/motion.js';
+import * as sound from './ui/sound.js';
 import * as todayScreen from './ui/today.js';
 import * as wardrobeScreen from './ui/wardrobe.js';
 import * as itemScreen from './ui/item.js';
@@ -27,44 +33,80 @@ const SCREENS = {
   settings: lazy('./ui/settings.js'),
 };
 
-const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-const icon = common.icon || (() => '');
-const anim = animMod.anim || (() => '');
+const esc = common.esc;
+const icon = common.icon;
+const anim = animMod.anim;
 
 export const todayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-// ---------- shell DOM ----------
-const appEl = document.getElementById('app') || document.body;
-appEl.innerHTML = `
-  <header class="app-header" style="display:flex;align-items:center;gap:12px;padding:10px 16px;position:sticky;top:0;z-index:20">
-    <button type="button" class="btn btn-outline" id="hdr-back" aria-label="رجوع" hidden style="min-width:48px;min-height:48px">${icon('caret-right') || '›'}</button>
-    <h1 class="display-title grow" id="hdr-title" style="margin:0">اليوم</h1>
-    <button type="button" class="btn btn-outline" id="hdr-search" aria-label="بحث في الدولاب" style="min-width:48px;min-height:48px">${icon('magnifying-glass') || 'بحث'}</button>
-    <button type="button" class="btn btn-outline" id="hdr-settings" aria-label="الإعدادات" style="min-width:48px;min-height:48px">${icon('gear-six') || 'الإعدادات'}</button>
-  </header>
-  <div id="morning-banner"></div>
-  <main id="screen-root" style="padding:0 16px calc(var(--nav-h) + 40px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto"></main>
-  <button type="button" id="fab" class="btn btn-primary" aria-label="ضيف قطعة"
-    style="position:fixed;inset-inline-start:16px;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;z-index:30;font-size:28px;line-height:1">+</button>
-  <nav class="bottom-nav" aria-label="التنقل الرئيسي">
-    ${[['today', 'اليوم', 'sun'], ['wardrobe', 'الدولاب', 'coat-hanger'], ['outfits', 'الأطقم', 'stack'], ['stats', 'الإحصائيات', 'chart-bar']]
-      .map(([s, label, ic]) => `<button type="button" class="nav-tab grow" data-screen="${s}" aria-label="${label}"
-        style="min-height:var(--nav-h);background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;font:inherit;color:inherit">
-        <span class="icon" aria-hidden="true">${icon(ic)}</span><span class="small">${label}</span></button>`).join('')}
-  </nav>
-  <div id="sheet-host"></div>
-  <div id="toast-host" aria-live="polite" style="position:fixed;inset-inline:16px;z-index:60;display:flex;flex-direction:column;gap:12px;pointer-events:none"></div>`;
+// ---------- shell DOM (static in index.html) ----------
+const root = document.getElementById('screen-root');
+const titleEl = document.getElementById('hdr-title');
+const backBtn = document.getElementById('hdr-back');
+const utilityBtn = document.getElementById('hdr-utility');
+const fabBtn = document.getElementById('fab');
+const indicator = document.getElementById('nav-indicator');
+const navTabs = [...document.querySelectorAll('.nav-tab')];
 
-const root = appEl.querySelector('#screen-root');
-const titleEl = appEl.querySelector('#hdr-title');
-const backBtn = appEl.querySelector('#hdr-back');
+// ---------- accent derivation (accent family ONLY, never --primary) ----------
+const THEME_BG = { light: '#EDE3CF', dark: '#100E1A' };
+const THEME_SURFACE = { light: '#FFFDF8', dark: '#262141' };
+function parseHex(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return [v >> 16 & 255, v >> 8 & 255, v & 255];
+}
+const toHex = (rgb) => '#' + rgb.map((v) =>
+  Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+function rgbToHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > .5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0))
+    : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslToRgb([h, s, l]) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+  const m = l - c / 2;
+  const seg = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+    : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return seg.map((v) => (v + m) * 255);
+}
+function deriveAccent(hex, dark) {
+  const rgb = parseHex(hex);
+  if (!rgb) return null;
+  const [h, s, l] = rgbToHsl(rgb);
+  const bg = dark ? THEME_BG.dark : THEME_BG.light;
+  // Text-safe accent: step lightness until >= 4.5:1 on the theme bg.
+  let textL = l;
+  for (let i = 0; i < 40; i++) {
+    if (common.contrastRatio(toHex(hslToRgb([h, s, textL])), bg) >= 4.5) break;
+    textL += dark ? .02 : -.02;
+    if (textL < 0 || textL > 1) { textL = Math.min(1, Math.max(0, textL)); break; }
+  }
+  const accent = toHex(hslToRgb([h, s, textL]));
+  const bright = toHex(hslToRgb([h, Math.max(s, .45), .52]));
+  const onAccent = common.contrastRatio(bright, '#2A1D00')
+    >= common.contrastRatio(bright, '#FFFFFF') ? '#2A1D00' : '#FFFFFF';
+  const surf = parseHex(dark ? THEME_SURFACE.dark : THEME_SURFACE.light);
+  const soft = toHex(rgb.map((v, i) => v * .16 + surf[i] * .84));
+  return { accent, bright, onAccent, soft };
+}
 
 // ---------- store ----------
 const photoCache = new Map(); // photoId -> objectURL | null
+const openSheets = [];
 const store = {
   items: [], outfits: [], wearLog: [], rules: [], settings: {}, photoIds: [],
   today: todayKey(),
+  accentPresets: common.ACCENT_PRESETS,
 
   async refresh() {
     const data = await repo.loadAll();
@@ -79,24 +121,47 @@ const store = {
     return store;
   },
 
+  /* Theme + accent. The user accent changes the --accent family ONLY;
+     --primary/--on-primary always come from tokens (legacy inline
+     overrides from older settings code are cleared here). The saffron
+     default uses exact token values (no inline vars). */
   applyTheme() {
     const t = store.settings.theme || 'light';
-    const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    if (store.settings.accent) {
-      document.documentElement.style.setProperty('--accent', store.settings.accent);
-      document.documentElement.style.setProperty('--primary', store.settings.accent);
-      // Text on the accent must pass AA in BOTH themes: pick ink or white
-      // by real contrast (dark on-primary on teal was 3.34:1 — overhaul P0).
-      const lum = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0;
-        const v = parseInt(m[1], 16); const f = (c) => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
-        return .2126 * f(v >> 16 & 255) + .7152 * f(v >> 8 & 255) + .0722 * f(v & 255); };
-      const L = lum(store.settings.accent);
-      const onAccent = (1.05 / (L + .05)) >= ((L + .05) / .07) ? '#FFFFFF' : '#1B1836';
-      document.documentElement.style.setProperty('--on-primary', onAccent);
+    const dark = t === 'dark'
+      || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    const doc = document.documentElement;
+    doc.dataset.theme = dark ? 'dark' : 'light';
+    doc.lang = 'ar';
+    doc.dir = 'rtl';
+    doc.style.removeProperty('--primary');
+    doc.style.removeProperty('--on-primary');
+    const accent = String(store.settings.accent || '').toLowerCase();
+    const derived = accent && accent !== common.DEFAULT_ACCENT.toLowerCase()
+      ? deriveAccent(accent, dark) : null;
+    if (derived) {
+      doc.style.setProperty('--accent', derived.accent);
+      doc.style.setProperty('--accent-bright', derived.bright);
+      doc.style.setProperty('--on-accent', derived.onAccent);
+      doc.style.setProperty('--accent-soft', derived.soft);
+    } else {
+      for (const v of ['--accent', '--accent-bright', '--on-accent', '--accent-soft']) {
+        doc.style.removeProperty(v);
+      }
     }
-    document.documentElement.lang = 'ar';
-    document.documentElement.dir = 'rtl';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.content = dark ? THEME_BG.dark : THEME_BG.light;
+    });
+    sound.setSoundEnabled(store.settings.sound === true);
+  },
+
+  /* Sound toggle plumbing: settings screen calls store.setSound(bool)
+     (or saves 'sound' then applyTheme). Default off, opt-in only. */
+  get soundOn() { return store.settings.sound === true; },
+  async setSound(on) {
+    store.settings.sound = on === true;
+    await repo.saveSetting('sound', store.settings.sound);
+    sound.setSoundEnabled(store.settings.sound);
+    if (store.settings.sound) sound.tick(); // audible confirmation
   },
 
   async photoUrl(id) {
@@ -121,21 +186,26 @@ const store = {
     });
   },
 
-  toast(msg, { actionLabel, onAction, ms = 4200 } = {}) {
-    const host = appEl.querySelector('#toast-host');
+  toast(msg, { actionLabel, onAction, ms = 4200, success = false } = {}) {
+    const host = document.getElementById('toast-host');
     host.replaceChildren(); // one toast at a time, never a stack over content
     const el = document.createElement('div');
-    el.className = 'card row toast-card';
-    el.style.cssText = 'pointer-events:auto;align-items:center;gap:12px;padding:8px 16px;box-shadow:var(--shadow-lg)';
-    el.innerHTML = `<span class="grow">${esc(msg)}</span>` +
-      (actionLabel ? `<button type="button" class="btn btn-outline" data-toast-act style="min-height:48px">${esc(actionLabel)}</button>` : '') +
-      `<button type="button" class="btn btn-outline" data-toast-x aria-label="اقفل التنبيه" style="min-width:48px;min-height:48px;padding-inline:8px">✕</button>`;
+    el.className = 'toast toast-card';
+    el.innerHTML = `<span class="toast-msg">${esc(msg)}</span>` +
+      (actionLabel ? `<button type="button" class="toast-action" data-toast-act>${esc(actionLabel)}</button>` : '') +
+      `<button type="button" class="toast-close" data-toast-x aria-label="اقفل التنبيه">${icon('x', 'icon-20')}</button>`;
     host.appendChild(el);
     document.body.classList.add('toast-up'); // FAB steps aside under the toast
+    if (success) sound.success();
     let timer;
+    let killed = false;
     const kill = () => {
-      clearTimeout(timer); el.remove();
-      if (!host.children.length) document.body.classList.remove('toast-up');
+      if (killed) return;
+      killed = true;
+      clearTimeout(timer);
+      motion.exitOverlay(el, 'closing', motion.DUR.toastOut).then(() => {
+        if (!host.children.length) document.body.classList.remove('toast-up');
+      });
     };
     timer = setTimeout(kill, ms); // auto-dismiss always
     el.querySelector('[data-toast-x]').addEventListener('click', kill);
@@ -149,11 +219,11 @@ const store = {
   confirm({ title, body = '', confirmLabel = 'تمام', cancelLabel = 'إلغاء', danger = false } = {}) {
     return new Promise((resolve) => {
       const sheet = store.openSheet(`
-        <h2 class="section-title" style="margin-top:0">${esc(title)}</h2>
+        <h2 class="sheet-title">${esc(title)}</h2>
         ${body ? `<p>${body}</p>` : ''}
-        <div class="row" style="gap:12px;margin-top:16px">
-          <button type="button" class="btn ${danger ? '' : 'btn-primary'} grow" data-act="yes" style="min-height:48px;${danger ? 'background:var(--danger,#b3261e);color:#fff' : ''}">${esc(confirmLabel)}</button>
-          <button type="button" class="btn btn-outline grow" data-act="no" style="min-height:48px">${esc(cancelLabel)}</button>
+        <div class="sheet-actions">
+          <button type="button" class="btn ${danger ? 'btn-danger-solid' : 'btn-primary'}" data-act="yes">${esc(confirmLabel)}</button>
+          <button type="button" class="btn btn-secondary" data-act="no">${esc(cancelLabel)}</button>
         </div>`);
       let done = false;
       const finish = (v) => { if (!done) { done = true; sheet.close(); resolve(v); } };
@@ -164,28 +234,31 @@ const store = {
   },
 
   openSheet(html) {
-    const host = appEl.querySelector('#sheet-host');
+    const host = document.getElementById('sheet-host');
+    const opener = document.activeElement;
     const wrap = document.createElement('div');
     wrap.className = 'sheet-wrap';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end';
     wrap.innerHTML = `
-      <div class="sheet-backdrop" style="position:absolute;inset:0;background:rgba(0,0,0,.45)"></div>
-      <section class="sheet card" role="dialog" aria-modal="true"
-        style="position:relative;width:100%;max-height:88dvh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))">
-        <div aria-hidden="true" style="width:44px;height:5px;border-radius:99px;background:var(--border,#ccc);margin:0 auto 14px"></div>
+      <div class="sheet-backdrop"></div>
+      <section class="sheet" role="dialog" aria-modal="true">
+        <div class="sheet-handle" aria-hidden="true"></div>
         ${html}
       </section>`;
     host.appendChild(wrap);
     document.body.classList.add('sheet-open');
+    let closing = false;
     const sheet = {
       el: wrap.querySelector('.sheet'),
       onClose: null,
       close() {
-        if (!wrap.isConnected) return;
-        wrap.remove();
-        openSheets.splice(openSheets.indexOf(sheet), 1);
+        if (closing || !wrap.isConnected) return Promise.resolve();
+        closing = true;
+        const i = openSheets.indexOf(sheet);
+        if (i >= 0) openSheets.splice(i, 1);
         if (!openSheets.length) document.body.classList.remove('sheet-open');
         sheet.onClose?.();
+        opener?.focus?.({ preventScroll: true });
+        return motion.exitOverlay(wrap, 'closing', motion.DUR.sheetOut);
       },
     };
     wrap.querySelector('.sheet-backdrop').addEventListener('click', () => sheet.close());
@@ -195,45 +268,89 @@ const store = {
     return sheet;
   },
 };
-const openSheets = [];
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openSheets.length) {
+    openSheets[openSheets.length - 1].close();
+  }
+});
 
-// ---------- routing ----------
-const TITLES = { today: 'اليوم', wardrobe: 'الدولاب', outfits: 'الأطقم', stats: 'الإحصائيات', settings: 'الإعدادات', item: 'تفاصيل القطعة', add: 'ضيف قطعة' };
+// ---------- routing + shell state ----------
+const TITLES = {
+  today: 'اليوم', wardrobe: 'الدولاب', outfits: 'الأطقم', stats: 'الإحصائيات',
+  settings: 'الإعدادات', item: 'تفاصيل القطعة', add: 'ضيف قطعة',
+};
+/* ONE utility max: settings gear on today, search on wardrobe, none else. */
+const UTILITY = {
+  today: { icon: 'gear-six', label: 'الإعدادات' },
+  wardrobe: { icon: 'magnifying-glass', label: 'دوّر في الدولاب' },
+};
 let renderToken = 0;
+let prevScreen = null;
+let lastTab = 'today';
+let currentScreen = 'today';
+
+function positionIndicator(animate = true) {
+  const tab = navTabs.find((b) => b.dataset.screen === lastTab) || navTabs[0];
+  if (!tab || !indicator) return;
+  if (!animate) indicator.style.transition = 'none';
+  if (matchMedia('(min-width: 768px)').matches) {
+    const y = tab.offsetTop + (tab.offsetHeight - 44) / 2;
+    indicator.style.transform = `translateY(${y}px)`;
+  } else {
+    const x = tab.offsetLeft + (tab.offsetWidth - 44) / 2;
+    indicator.style.transform = `translateX(${x}px)`;
+  }
+  if (!animate) requestAnimationFrame(() => { indicator.style.transition = ''; });
+}
+
+function applyShell(screen, onboarding) {
+  currentScreen = screen;
+  document.body.classList.toggle('onboarding', onboarding);
+  titleEl.textContent = onboarding ? 'الدولاب' : (TITLES[screen] || 'الدولاب');
+  backBtn.hidden = onboarding || TAB_SCREENS.includes(screen);
+  const util = onboarding ? null : UTILITY[screen];
+  utilityBtn.hidden = !util;
+  if (util) {
+    utilityBtn.setAttribute('aria-label', util.label);
+    utilityBtn.querySelector('use').setAttribute('href', `#i-${util.icon}`);
+  }
+  if (TAB_SCREENS.includes(screen)) lastTab = screen;
+  navTabs.forEach((b) => b.setAttribute('aria-current',
+    b.dataset.screen === lastTab ? 'page' : 'false'));
+  positionIndicator();
+  const fabScreens = ['wardrobe', 'outfits'];
+  document.body.classList.toggle('fab-off', onboarding || !fabScreens.includes(screen));
+  fabBtn.setAttribute('aria-label',
+    screen === 'outfits' ? 'اعمل طقم جديد' : 'ضيف قطعة');
+}
 
 async function renderRoute(screen, params) {
   const token = ++renderToken;
-  titleEl.textContent = 'الدولاب';
   while (openSheets.length) openSheets[openSheets.length - 1].close();
-  backBtn.hidden = TAB_SCREENS.includes(screen);
-  appEl.querySelectorAll('.nav-tab').forEach((b) => {
-    const active = b.dataset.screen === screen;
-    b.setAttribute('aria-current', active ? 'page' : 'false');
-    b.style.color = active ? 'var(--primary,#0a6b5e)' : '';
-    b.style.fontWeight = active ? '700' : '';
-  });
-  window.scrollTo(0, 0);
-  document.body.classList.toggle('fab-off', !['wardrobe', 'outfits'].includes(screen));
+  const onboarding = !store.settings.onboarded && store.items.length === 0
+    && screen !== 'add' && screen !== 'settings';
+  const kind = motion.routeKind(prevScreen, screen, TAB_SCREENS);
+  prevScreen = screen;
 
-  // SCR-01 onboarding: first open, nothing saved yet.
-  if (!store.settings.onboarded && store.items.length === 0 && screen !== 'add' && screen !== 'settings') {
-    renderOnboarding();
-    return;
-  }
-  renderMorningBanner(screen);
-
-  const mod = await SCREENS[screen]();
-  if (token !== renderToken) return;
-  root.innerHTML = '';
-  try {
-    await mod.render(root, store, nav, params || {});
-  } catch (err) {
-    console.error(err);
-    root.innerHTML = `<div class="empty-state"><p>حصلت مشكلة في عرض الشاشة.</p>
-      <button type="button" class="btn btn-primary" id="retry" style="min-height:48px">جرّب تاني</button></div>`;
-    root.querySelector('#retry').addEventListener('click', () => renderRoute(screen, params));
-  }
-  store.fillPhotos(root);
+  const update = async () => {
+    applyShell(screen, onboarding);
+    window.scrollTo(0, 0);
+    if (onboarding) { renderOnboarding(); return; }
+    renderMorningBanner(screen);
+    const mod = await SCREENS[screen]();
+    if (token !== renderToken) return;
+    root.innerHTML = '';
+    try {
+      await mod.render(root, store, nav, params || {});
+    } catch (err) {
+      console.error(err);
+      root.innerHTML = `<div class="empty-state"><p>حصلت مشكلة في عرض الشاشة.</p>
+        <button type="button" class="btn btn-primary" id="retry">جرّب تاني</button></div>`;
+      root.querySelector('#retry').addEventListener('click', () => renderRoute(screen, params));
+    }
+    store.fillPhotos(root);
+  };
+  await motion.routeTransition(kind, update, root);
 }
 
 const { nav, start } = createRouter({
@@ -246,19 +363,21 @@ const { nav, start } = createRouter({
 });
 store.nav = nav;
 
-// ---------- onboarding SCR-01 ----------
+// ---------- onboarding SCR-01 (no nav/header utilities) ----------
 function renderOnboarding() {
-  titleEl.textContent = 'الدولاب';
+  document.getElementById('morning-banner').innerHTML = '';
   root.innerHTML = `
     <section class="onboarding">
-      <div class="anim-wrap">${anim('ANIM-01')}</div>
-      <h2 class="display-title">دولابك منظم، وكل قطعة تتلبس</h2>
-      <p class="muted">طقم بيتكرر وقطع بتتنسي؟ هنا كل قطعة ليها دورها.</p>
-      <button type="button" class="btn btn-primary" id="ob-photo" style="min-height:52px;width:100%;margin-top:16px">صوّر أول قطعة</button>
-      <p class="hint">صورك على موبايلك بس، من غير حساب.</p>
-      <div class="row" style="justify-content:center;gap:12px;margin-top:8px">
-        <button type="button" class="btn btn-outline" id="ob-backup" style="min-height:48px">عندي نسخة احتياطية</button>
-        <button type="button" class="btn btn-outline" id="ob-skip" style="min-height:48px">تخطي</button>
+      <div class="anim-wrap anim-lg">${anim('ANIM-01')}</div>
+      <h2 class="display-hero">دولابك منظم، وكل قطعة تتلبس</h2>
+      <p>طقم بيتكرر وقطع بتتنسي؟ هنا كل قطعة ليها دورها.</p>
+      <div class="ob-actions">
+        <button type="button" class="btn btn-primary btn-block" id="ob-photo">صوّر أول قطعة</button>
+        <p class="hint">صورك على موبايلك بس، من غير حساب.</p>
+        <div class="ob-secondary">
+          <button type="button" class="btn btn-tertiary" id="ob-backup">عندي نسخة احتياطية</button>
+          <button type="button" class="btn btn-tertiary" id="ob-skip">تخطي</button>
+        </div>
       </div>
     </section>`;
   root.querySelector('#ob-photo').addEventListener('click', () => nav.go('add', { mode: 'camera' }));
@@ -271,9 +390,9 @@ function renderOnboarding() {
   });
 }
 
-// ---------- morning reminder: honest in-app banner only (no fake notifications) ----------
+// ---------- morning reminder: honest in-app banner only ----------
 function renderMorningBanner(screen) {
-  const host = appEl.querySelector('#morning-banner');
+  const host = document.getElementById('morning-banner');
   host.innerHTML = '';
   const t = store.settings.morningReminder;
   if (!t || screen !== 'today' || store.items.length === 0) return;
@@ -281,11 +400,12 @@ function renderMorningBanner(screen) {
   const dismissed = store.settings.morningDismissedDate === store.today;
   const [hh, mm] = String(t).split(':').map(Number);
   const now = new Date();
-  const due = Number.isFinite(hh) && (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= (mm || 0)));
+  const due = Number.isFinite(hh)
+    && (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= (mm || 0)));
   if (wornToday || dismissed || !due) return;
-  host.innerHTML = `<div class="card row" style="margin:8px 16px;align-items:center;gap:12px;padding:12px 16px">
+  host.innerHTML = `<div class="banner-card">
       <span class="grow">طقم النهاردة جاهز، شوف اقتراح النهاردة قبل ما تلبس.</span>
-      <button type="button" class="btn btn-outline" id="mb-x" aria-label="اقفل التذكير" style="min-width:48px;min-height:48px">✕</button>
+      <button type="button" class="icon-btn" id="mb-x" aria-label="اقفل التذكير">${icon('x', 'icon-20')}</button>
     </div>`;
   host.querySelector('#mb-x').addEventListener('click', async () => {
     host.innerHTML = '';
@@ -314,27 +434,45 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- header / nav / FAB wiring ----------
-backBtn.addEventListener('click', () => nav.back());
-appEl.querySelector('#hdr-search').addEventListener('click', () => nav.go('wardrobe', { focus: 'search' }));
-appEl.querySelector('#hdr-settings').addEventListener('click', () => nav.go('settings'));
-appEl.querySelectorAll('.nav-tab').forEach((b) =>
-  b.addEventListener('click', () => nav.go(b.dataset.screen)));
+backBtn.addEventListener('click', () => { sound.tick(); nav.back(); });
+utilityBtn.addEventListener('click', () => {
+  sound.tick();
+  if (currentScreen === 'today') { nav.go('settings'); return; }
+  if (currentScreen === 'wardrobe') {
+    const search = root.querySelector('#w-search, input[type="search"]');
+    if (search) { search.scrollIntoView({ block: 'start' }); search.focus(); }
+    else nav.go('wardrobe', { focus: 'search' });
+  }
+});
+navTabs.forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.screen !== currentScreen) sound.tick();
+  nav.go(b.dataset.screen);
+}));
+addEventListener('resize', () => positionIndicator(false));
+document.fonts?.ready.then(() => positionIndicator(false));
 
-appEl.querySelector('#fab').addEventListener('click', () => {
+fabBtn.addEventListener('click', () => {
+  sound.tick();
+  if (currentScreen === 'outfits') { nav.go('outfits', { mode: 'builder' }); return; }
   const sheet = store.openSheet(`
-    <h2 class="section-title" style="margin-top:0">ضيف قطعة</h2>
-    <div style="display:grid;gap:12px">
-      <button type="button" class="btn btn-primary" data-mode="camera" style="min-height:56px">${icon('camera')} صوّر قطعة</button>
-      <button type="button" class="btn btn-outline" data-mode="gallery" style="min-height:56px">${icon('image-square')} من المعرض</button>
-      <button type="button" class="btn btn-outline" data-mode="manual" style="min-height:56px">إضافة يدوية من غير صورة</button>
+    <h2 class="sheet-title">ضيف قطعة</h2>
+    <div class="add-choices">
+      <button type="button" class="choice-row" data-mode="camera">${icon('camera')}
+        <span class="row-main"><span class="row-title">صوّر قطعة</span>
+        <span class="row-sub">بالكاميرا على طول</span></span></button>
+      <button type="button" class="choice-row" data-mode="gallery">${icon('image-square')}
+        <span class="row-main"><span class="row-title">من المعرض</span>
+        <span class="row-sub">صورة موجودة على موبايلك</span></span></button>
+      <button type="button" class="choice-row" data-mode="manual">${icon('pencil-simple')}
+        <span class="row-main"><span class="row-title">إضافة يدوية</span>
+        <span class="row-sub">من غير صورة، أيقونة بلون القطعة</span></span></button>
     </div>
     <p class="hint">الصور بتتعالج على موبايلك بس، وما بتطلعش بره الجهاز.</p>`);
   sheet.el.querySelectorAll('[data-mode]').forEach((b) =>
     b.addEventListener('click', () => { sheet.close(); nav.go('add', { mode: b.dataset.mode }); }));
 });
 
-// FAB yields while scrolling down (never sits on text/actions), returns on
-// scroll up or near the top. Content keeps 120px+ bottom padding regardless.
+// FAB yields while scrolling down, returns on scroll up or near the top.
 {
   let lastY = 0;
   addEventListener('scroll', () => {
@@ -353,7 +491,7 @@ appEl.querySelector('#fab').addEventListener('click', () => {
     console.error(err);
     root.innerHTML = `<div class="empty-state"><p>ما قدرناش نفتح بيانات الدولاب على الجهاز.</p>
       <p class="muted small">جرّب تقفل التطبيق وتفتحه تاني. لو عندك نسخة احتياطية تقدر تستوردها من الإعدادات.</p>
-      <button type="button" class="btn btn-primary" id="boot-retry" style="min-height:48px">جرّب تاني</button></div>`;
+      <button type="button" class="btn btn-primary" id="boot-retry">جرّب تاني</button></div>`;
     root.querySelector('#boot-retry').addEventListener('click', () => location.reload());
     return;
   }

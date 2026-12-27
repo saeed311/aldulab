@@ -1,8 +1,12 @@
 // ui/item.js — SCR-07 تفاصيل القطعة + SCR-08 تحرير القطعة (+ SCR-20 حذف/أرشفة)
-// Photo, rotation stats, full edit form (definitions-driven), customFields values,
-// color picker + tap-photo-to-correct, status incl. washing with until + ANIM-08,
-// duplicate identical copy, archive vs delete with impact counts, build-around,
-// wear history, undo where the plan says.
+// v11 order: art tray (≤240px) → name/meta → sticky action-bar (لبسته primary,
+// ابنِ طقمًا secondary) → equal fact grid → one action row أيقونة/صورة/لون →
+// يليق مع strip with edge fade → status segmented → edit → history →
+// duplicate/archive, delete as separated tertiary danger. No amber mega-button,
+// no duplicated action. No inline styles except dynamic --dot var.
+// All behaviors preserved: photo camera/gallery/remove, icon picker, color
+// (picker + edit form + tap-photo sampling), status incl. washing-until,
+// duplicate, archive vs delete with impact, build-around, wear/backdate/history.
 
 import * as repo from '../data/repo.js';
 import * as photosMod from '../data/photos.js';
@@ -63,15 +67,16 @@ function customFields(store, categoryId) {
     }));
 }
 
+// Western (Latin) numerals everywhere.
 const fmtDate = (iso) => iso
-  ? new Date(iso + 'T12:00:00').toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })
+  ? new Date(iso + 'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })
   : '—';
 
 export async function render(root, store, nav, params = {}) {
   const item = store.items.find((i) => i.id === params.id);
   if (!item) {
     root.innerHTML = `<div class="empty-state"><p>القطعة دي مش موجودة، يمكن اتحذفت.</p>
-      <button type="button" class="btn btn-primary" id="back" style="min-height:52px">ارجع للدولاب</button></div>`;
+      <button type="button" class="btn btn-primary" id="back">ارجع للدولاب</button></div>`;
     root.querySelector('#back').addEventListener('click', () => nav.go('wardrobe'));
     return;
   }
@@ -102,112 +107,116 @@ export async function render(root, store, nav, params = {}) {
     && ((i.allowedWorldIds || i.allowedWorlds || [wid(i)]).includes(wid(item))))
     .slice(0, 5);
 
-  const stat = (label, value) => `<div class="card" style="flex:1;min-width:100px;text-align:center">
-    <div class="num" style="font-size:22px;font-weight:700">${esc(value)}</div>
-    <div class="muted small">${esc(label)}</div></div>`;
+  const fact = (label, value) => `<div class="fact-card">
+    <div class="fact-value num">${esc(value)}</div>
+    <div class="fact-label">${esc(label)}</div></div>`;
 
   root.innerHTML = `
-    <section>
-      ${item.photoId
-        ? `<img data-photo="${esc(item.photoId)}" alt="${esc(item.name)}" id="item-photo"
-             style="width:100%;max-height:52dvh;object-fit:cover;border-radius:16px;display:block">`
-        : common.garmentArt(item, 'garment-art-lg')}
-      <h2 class="display-title" style="margin:14px 0 4px">${esc(item.name)}</h2>
-      <p class="muted" style="margin:0">
+    <section class="item-screen">
+      <div class="item-tray">
+        ${item.photoId
+          ? `<img data-photo="${esc(item.photoId)}" alt="${esc(item.name)}" id="item-photo" class="item-photo">`
+          : common.garmentArt(item, 'garment-art-lg')}
+      </div>
+      <h2 class="item-name">${esc(item.name)}</h2>
+      <p class="item-meta muted">
         ${esc(worldLabel(wid(item)))} · ${esc(catLabel(cid(item)))}${item.subcategory ? ' · ' + esc(/[\u0600-\u06FF]/.test(item.subcategory) ? item.subcategory : garmentIconLabel(item.subcategory)) : ''}
-        · <span style="display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;background:${esc(item.colorHex || '#ccc')};border:1px solid var(--border,#ddd)"></span>
+        · <span class="color-dot" style="--dot:${esc(item.colorHex || '#ccc')}" aria-hidden="true"></span>
         ${esc(item.colorName || '')}
         ${sid(item) !== 'clean' ? ' · ' + statusBadge(sid(item), store) : ''}
         ${neglected && !archived ? ' · <span class="badge">منسية</span>' : ''}
       </p>
       ${item.statusUntil && sid(item) === 'washing'
-        ? `<p class="hint">في الغسيل وترجع نظيفة ${new Date(item.statusUntil).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>` : ''}
-
-      <button type="button" class="btn btn-accent" data-act="pick-icon"
-        style="min-height:52px;width:100%;margin-top:14px">${icon('palette')} غيّر أيقونة القطعة أو لونها</button>
-      <div class="card" id="visual-card" style="margin-top:16px;scroll-margin-top:96px">
-        <h3 class="section-title" style="margin-top:0">الصورة والأيقونة</h3>
-        <p class="muted small" style="margin-top:0">${item.photoId
-          ? 'المعروضة دلوقتي صورتك للقطعة. تقدر تغيّرها أو تشيلها وترجع للأيقونة.'
-          : item.iconId
-            ? `الأيقونة المختارة منك: «${esc(garmentIconLabel(item.iconId))}» بلون القطعة.`
-            : `الأيقونة الافتراضية حسب نوعها: «${esc(garmentIconLabel(defaultGarmentIcon(cid(item), item.subcategory)))}». اختار غيرها أو ارفع صورتك.`}</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <label class="btn btn-outline" style="min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center">
-            ${icon('camera')} ${item.photoId ? 'غيّر الصورة' : 'صوّر القطعة'}
-            <input type="file" accept="image/*" capture="environment" id="photo-camera" hidden>
-          </label>
-          <label class="btn btn-outline" style="min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center">
-            ${icon('image-square')} ارفع صورة من عندك
-            <input type="file" accept="image/*" id="photo-gallery" hidden>
-          </label>
-          <button type="button" class="btn btn-outline" data-act="pick-icon" style="min-height:52px">${icon('palette')} اختار أيقونة</button>
-          ${item.photoId
-            ? '<button type="button" class="btn btn-outline" data-act="remove-photo" style="min-height:52px">شيل الصورة وارجع للأيقونة</button>'
-            : item.iconId
-              ? '<button type="button" class="btn btn-outline" data-act="default-icon" style="min-height:52px">الافتراضي حسب النوع</button>'
-              : '<span class="hint" style="display:flex;align-items:center">الأيقونة بتظهر في اليوم والدولاب والأطقم والإحصائيات.</span>'}
-        </div>
-      </div>
-
-      <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:14px">
-        ${stat('مرات اللبس', wears === 0 ? 'لم تُلبس أبدًا' : wears)}
-        ${stat('آخر لبس', last ? (days === 0 ? 'النهاردة' : days === 1 ? 'إمبارح' : `من ${days} يوم`) : '—')}
-        ${stat('تكلفة اللبسة', costPerWear != null ? `${costPerWear.toFixed(0)} ج` : '—')}
-        ${stat('متوسط التدوير', avgGap != null ? `كل ${avgGap} يوم` : '—')}
-      </div>
+        ? `<p class="hint num">في الغسيل وترجع نظيفة ${new Date(item.statusUntil).toLocaleString('ar-EG-u-nu-latn', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>` : ''}
+      ${item.photoId ? '<p class="hint">المس على الصورة عند اللون الصح وهناخد لونه منها على طول.</p>' : ''}
 
       ${archived
-        ? `<button type="button" class="btn btn-primary" data-act="unarchive" style="min-height:52px;width:100%;margin-top:14px">رجّعها للدولاب</button>`
-        : `<div class="row" style="gap:12px;margin-top:14px;flex-wrap:wrap">
-             <button type="button" class="btn btn-primary grow" data-act="wear" style="min-height:52px">لبسته النهاردة</button>
-             <button type="button" class="btn btn-outline grow" data-act="build" style="min-height:52px">ابنِ طقمًا حولها</button>
+        ? `<div class="action-bar">
+             <button type="button" class="btn btn-primary" data-act="unarchive">رجّعها للدولاب</button>
+           </div>`
+        : `<div class="action-bar">
+             <button type="button" class="btn btn-primary" data-act="wear">لبسته النهاردة</button>
+             <button type="button" class="btn btn-secondary" data-act="build">ابنِ طقمًا حولها</button>
            </div>`}
 
-      <h3 class="section-title">يليق مع</h3>
+      <div class="fact-grid">
+        ${fact('مرات اللبس', wears === 0 ? 'لم تُلبس أبدًا' : wears)}
+        ${fact('آخر لبس', last ? (days === 0 ? 'النهاردة' : days === 1 ? 'إمبارح' : `من ${days} يوم`) : '—')}
+        ${fact('تكلفة اللبسة', costPerWear != null ? `${Math.round(costPerWear)} ج` : '—')}
+        ${fact('متوسط التدوير', avgGap != null ? `كل ${avgGap} يوم` : '—')}
+      </div>
+
+      <div class="section-head"><h3 class="section-title">الصورة والأيقونة</h3></div>
+      <p class="muted small visual-note">${item.photoId
+        ? 'المعروضة دلوقتي صورتك للقطعة. تقدر تغيّرها أو تشيلها وترجع للأيقونة.'
+        : item.iconId
+          ? `الأيقونة المختارة منك: «${esc(garmentIconLabel(item.iconId))}» بلون القطعة.`
+          : `الأيقونة الافتراضية حسب نوعها: «${esc(garmentIconLabel(defaultGarmentIcon(cid(item), item.subcategory)))}». اختار غيرها أو ارفع صورتك.`}</p>
+      <div class="visual-actions" role="group" aria-label="الأيقونة والصورة واللون">
+        <button type="button" class="btn btn-secondary" data-act="pick-icon">${icon('palette')} أيقونة</button>
+        <button type="button" class="btn btn-secondary" data-act="photo-menu" aria-expanded="false" aria-controls="photo-actions">${icon('camera')} صورة</button>
+        <button type="button" class="btn btn-secondary" data-act="color">${icon('drop')} لون</button>
+      </div>
+      <div class="photo-actions" id="photo-actions" hidden>
+        <label class="btn btn-tertiary file-btn">
+          ${icon('camera')} ${item.photoId ? 'غيّر الصورة بالكاميرا' : 'صوّر القطعة'}
+          <input type="file" accept="image/*" capture="environment" id="photo-camera" hidden>
+        </label>
+        <label class="btn btn-tertiary file-btn">
+          ${icon('image-square')} ارفع صورة من عندك
+          <input type="file" accept="image/*" id="photo-gallery" hidden>
+        </label>
+        ${item.photoId
+          ? '<button type="button" class="btn btn-tertiary" data-act="remove-photo">شيل الصورة وارجع للأيقونة</button>'
+          : item.iconId
+            ? '<button type="button" class="btn btn-tertiary" data-act="default-icon">الافتراضي حسب النوع</button>'
+            : '<span class="hint">الأيقونة بتظهر في اليوم والدولاب والأطقم والإحصائيات.</span>'}
+      </div>
+
+      <div class="section-head"><h3 class="section-title">يليق مع</h3></div>
       ${complements.length
-        ? `<div class="row" style="gap:12px;overflow-x:auto;padding-bottom:4px">${complements.map((c) => `
-            <button type="button" data-act="open" data-id="${esc(c.id)}" aria-label="${esc(c.name)}"
-              style="flex:none;width:96px;padding:0;background:none;border:0;font:inherit;color:inherit;cursor:pointer;text-align:start;min-height:48px">
-              ${c.photoId ? `<img data-photo="${esc(c.photoId)}" alt="" style="width:96px;height:128px;object-fit:cover;border-radius:12px;display:block">`
-                : `<span style="display:block;width:96px">${common.garmentArt(c)}</span>`}
-              <span class="small" style="display:block;margin-top:4px">${esc(c.name)}</span>
+        ? `<div class="strip strip-fade">${complements.map((c) => `
+            <button type="button" class="strip-item" data-act="open" data-id="${esc(c.id)}" aria-label="${esc(c.name)}">
+              <span class="strip-thumb">${c.photoId
+                ? `<img data-photo="${esc(c.photoId)}" alt="">`
+                : common.garmentArt(c)}</span>
+              <span class="strip-name">${esc(c.name)}</span>
             </button>`).join('')}</div>`
         : `<p class="muted">لسه ما فيش قطع تليق معاها في دولابك.</p>
-           <button type="button" class="btn btn-outline" data-act="add" style="min-height:48px">ضيف قطعة</button>`}
+           <button type="button" class="btn btn-secondary" data-act="add">ضيف قطعة</button>`}
 
-      <h3 class="section-title">الحالة</h3>
-      <div class="chip-row" style="display:flex;gap:12px;flex-wrap:wrap">
-        ${STATUS_ACTIONS.map((s) => `<button type="button" class="chip" data-act="status" data-id="${s.id}"
-          aria-pressed="${sid(item) === s.id}" style="min-height:48px;${sid(item) === s.id ? 'background:var(--primary,#0a6b5e);color:var(--on-primary,#fff)' : ''}">${s.label}</button>`).join('')}
+      <div class="section-head"><h3 class="section-title">الحالة</h3></div>
+      <div class="segmented segmented-wrap" role="group" aria-label="حالة القطعة">
+        ${STATUS_ACTIONS.map((s) => `<button type="button" class="segmented-option" data-act="status" data-id="${s.id}"
+          aria-pressed="${sid(item) === s.id}">${s.label}</button>`).join('')}
       </div>
       <div id="anim-slot"></div>
 
-      <div class="row" style="align-items:center;margin-top:20px">
-        <h3 class="section-title grow" style="margin:0">عدّل القطعة</h3>
-        <button type="button" class="btn btn-outline" data-act="toggle-edit" aria-expanded="false" style="min-height:48px">${icon('pencil-simple')} عدّل</button>
+      <div class="section-head">
+        <h3 class="section-title">عدّل القطعة</h3>
+        <button type="button" class="btn btn-secondary" data-act="toggle-edit" aria-expanded="false">${icon('pencil-simple')} عدّل</button>
       </div>
-      <form id="edit-form" hidden novalidate style="margin-top:12px"></form>
+      <form id="edit-form" class="edit-form" hidden novalidate></form>
 
-      <h3 class="section-title">سجل اللبس</h3>
+      <div class="section-head"><h3 class="section-title">سجل اللبس</h3></div>
       ${history.length
-        ? history.map((w) => `<div class="list-row row" style="align-items:center;gap:12px;min-height:56px">
-            <span class="grow">${esc(fmtDate(w.date))} · ${esc(worldLabel(w.worldId || w.world))}</span>
-            <button type="button" class="btn btn-outline small" data-act="del-wear" data-id="${esc(w.id)}" style="min-height:48px">احذف السجل</button>
-          </div>`).join('')
+        ? `<div class="stack-list">${history.map((w) => `<div class="list-row history-row">
+            <span class="row-body num">${esc(fmtDate(w.date))} · ${esc(worldLabel(w.worldId || w.world))}</span>
+            <button type="button" class="btn btn-tertiary btn-danger" data-act="del-wear" data-id="${esc(w.id)}">احذف السجل</button>
+          </div>`).join('')}</div>`
         : '<p class="muted">لسه ما سجلتش لبس للقطعة دي.</p>'}
-      <div class="field" style="margin-top:12px">
+      <div class="field">
         <label for="backdate">سجّل لبس بتاريخ فات</label>
-        <div class="row" style="gap:12px">
-          <input class="input grow" id="backdate" type="date" max="${store.today}" style="min-height:52px">
-          <button type="button" class="btn btn-outline" data-act="backdate" style="min-height:52px">سجّل</button>
+        <div class="field-row">
+          <input class="input num" id="backdate" type="date" max="${store.today}">
+          <button type="button" class="btn btn-secondary" data-act="backdate">سجّل</button>
         </div>
       </div>
 
-      <div style="margin-top:28px;display:grid;gap:12px">
-        <button type="button" class="btn btn-outline" data-act="duplicate" style="min-height:52px">اعمل نسخة مطابقة منها</button>
-        ${archived ? '' : '<button type="button" class="btn btn-outline" data-act="archive" style="min-height:52px">أرشفها (تختفي من الاقتراحات ويبقى سجلها)</button>'}
-        <button type="button" class="btn btn-outline" data-act="delete" style="min-height:52px;color:var(--danger,#b3261e)">احذف نهائيًا</button>
+      <div class="stack-actions">
+        <button type="button" class="btn btn-secondary btn-block" data-act="duplicate">اعمل نسخة مطابقة منها</button>
+        ${archived ? '' : '<button type="button" class="btn btn-secondary btn-block" data-act="archive">أرشفها (تختفي من الاقتراحات ويبقى سجلها)</button>'}
+        <button type="button" class="btn btn-tertiary btn-danger btn-block delete-action" data-act="delete">${icon('trash')} احذف نهائيًا</button>
       </div>
     </section>`;
   store.fillPhotos(root);
@@ -218,7 +227,7 @@ export async function render(root, store, nav, params = {}) {
     const before = { ...item };
     await repo.saveItem({ ...item, status, statusId: status, statusUntil, updatedAt: Date.now() });
     if (status === 'washing') {
-      root.querySelector('#anim-slot').innerHTML = `<div class="anim-wrap" style="text-align:center">${anim('ANIM-08')}</div>`;
+      root.querySelector('#anim-slot').innerHTML = `<div class="anim-wrap anim-center">${anim('ANIM-08')}</div>`;
       await new Promise((r) => setTimeout(r, 900));
     }
     await rerender();
@@ -230,14 +239,14 @@ export async function render(root, store, nav, params = {}) {
 
   function washingSheet() {
     const sheet = store.openSheet(`
-      <div class="anim-wrap" style="text-align:center">${anim('ANIM-08')}</div>
-      <h2 class="section-title">حط «${esc(item.name)}» في الغسيل</h2>
+      <div class="anim-wrap anim-center">${anim('ANIM-08')}</div>
+      <h2 class="section-title sheet-title">حط «${esc(item.name)}» في الغسيل</h2>
       <p class="muted">اختار هترجع نظيفة إمتى، أو سيبها وارجعها بنفسك لما تخلص.</p>
-      <div style="display:grid;gap:12px">
-        <button type="button" class="btn btn-outline" data-h="2" style="min-height:52px">بعد ساعتين</button>
-        <button type="button" class="btn btn-outline" data-h="4" style="min-height:52px">بعد 4 ساعات</button>
-        <button type="button" class="btn btn-outline" data-h="tomorrow" style="min-height:52px">بكرة الصبح</button>
-        <button type="button" class="btn btn-outline" data-h="" style="min-height:52px">من غير ميعاد، هرجّعها بنفسي</button>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-secondary" data-h="2">بعد ساعتين</button>
+        <button type="button" class="btn btn-secondary" data-h="4">بعد 4 ساعات</button>
+        <button type="button" class="btn btn-secondary" data-h="tomorrow">بكرة الصبح</button>
+        <button type="button" class="btn btn-tertiary" data-h="">من غير ميعاد، هرجّعها بنفسي</button>
       </div>`);
     sheet.el.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', async () => {
       sheet.close();
@@ -254,70 +263,69 @@ export async function render(root, store, nav, params = {}) {
     const form = root.querySelector('#edit-form');
     const fields = customFields(store, cid(item));
     const allowed = item.allowedWorldIds || item.allowedWorlds || [wid(item)];
-    const sel = (name, options, cur) => `<select class="input" name="${name}" style="min-height:52px;width:100%">
+    const sel = (name, options, cur) => `<select class="input select" name="${name}">
       ${options.map((o) => `<option value="${esc(o.id)}" ${String(cur) === String(o.id) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
     form.innerHTML = `
       <div class="field"><label for="f-name">الاسم</label>
-        <input class="input" id="f-name" name="name" value="${esc(item.name)}" maxlength="80" style="min-height:52px;width:100%">
+        <input class="input" id="f-name" name="name" value="${esc(item.name)}" maxlength="80">
         <p class="error-text" data-err="name" hidden></p></div>
-      <div class="row" style="gap:12px;flex-wrap:wrap">
-        <div class="field grow"><label>العالم</label>${sel('world', worlds, wid(item))}</div>
-        <div class="field grow"><label>الفئة</label>${sel('category', cats, cid(item))}</div>
+      <div class="field-row field-row-wrap">
+        <div class="field"><label>العالم</label>${sel('world', worlds, wid(item))}</div>
+        <div class="field"><label>الفئة</label>${sel('category', cats, cid(item))}</div>
       </div>
       <div class="field"><label for="f-sub">الفئة الفرعية</label>
-        <input class="input" id="f-sub" name="subcategory" value="${esc(item.subcategory || '')}" list="sub-options" placeholder="هايكول، شروال، سويت شيرت..." style="min-height:52px;width:100%">
+        <input class="input" id="f-sub" name="subcategory" value="${esc(item.subcategory || '')}" list="sub-options" placeholder="هايكول، شروال، سويت شيرت...">
         <datalist id="sub-options">${[...new Set((store.settings.definitions?.categories || [])
           .flatMap((c) => (c.subs || []).filter((x) => !x.archived).map((x) => x.name)))]
           .map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>
       <div class="field"><label for="f-color">اللون الأساسي</label>
-        <div class="row" style="gap:12px;align-items:center">
-          <input type="color" id="f-color" name="colorHex" value="${esc(item.colorHex || '#888888')}" style="width:64px;height:52px;padding:0;border:0;background:none">
-          <input class="input grow" name="colorName" value="${esc(item.colorName || '')}" placeholder="اسم اللون بالعربي" style="min-height:52px">
+        <div class="field-row color-row">
+          <input type="color" class="color-input" id="f-color" name="colorHex" value="${esc(item.colorHex || '#888888')}">
+          <input class="input" name="colorName" value="${esc(item.colorName || '')}" placeholder="اسم اللون بالعربي">
         </div>
         ${item.photoId ? '<p class="hint">أو المس على الصورة فوق عند اللون الصح وهناخد لونه منها على طول.</p>' : ''}
       </div>
-      <details>
-        <summary style="min-height:48px;display:flex;align-items:center;cursor:pointer">تفاصيل أكتر: موسم ورسمية ووسوم وسعر</summary>
+      <details class="edit-details">
+        <summary class="details-summary">تفاصيل أكتر: موسم ورسمية ووسوم وسعر</summary>
         <div class="field"><label>العوالم المسموحة (توسيع صريح بس)</label>
-          <div class="chip-row" style="display:flex;gap:12px;flex-wrap:wrap">
-            ${worlds.map((w) => `<button type="button" class="chip" data-allowed="${esc(w.id)}" aria-pressed="${allowed.includes(w.id)}"
-              style="min-height:48px;${allowed.includes(w.id) ? 'background:var(--primary,#0a6b5e);color:var(--on-primary,#fff)' : ''}">${esc(w.label)}</button>`).join('')}
+          <div class="chip-grid">
+            ${worlds.map((w) => `<button type="button" class="chip" data-allowed="${esc(w.id)}" aria-pressed="${allowed.includes(w.id)}">${esc(w.label)}</button>`).join('')}
           </div>
           ${wid(item) === 'inner' ? '<p class="hint">الداخلي ما بيطلعش بره عالمه أبدًا كطبقة ظاهرة.</p>' : ''}
         </div>
-        <div class="row" style="gap:12px;flex-wrap:wrap">
-          <div class="field grow"><label>الموسم</label>${sel('season', SEASONS, item.seasonId || item.season || 'all')}</div>
-          <div class="field grow"><label>الرسمية (1 لـ5)</label>${sel('formality', [1, 2, 3, 4, 5].map((n) => ({ id: n, label: String(n) })), item.formality || 2)}</div>
+        <div class="field-row field-row-wrap">
+          <div class="field"><label>الموسم</label>${sel('season', SEASONS, item.seasonId || item.season || 'all')}</div>
+          <div class="field"><label>الرسمية (1 لـ5)</label>${sel('formality', [1, 2, 3, 4, 5].map((n) => ({ id: n, label: String(n) })), item.formality || 2)}</div>
         </div>
         <div class="field"><label for="f-tags">وسوم (افصل بفاصلة)</label>
-          <input class="input" id="f-tags" name="tags" value="${esc((item.tags || []).join('، '))}" placeholder="مناسبات، جامعة، شغل" style="min-height:52px;width:100%"></div>
-        <div class="row" style="gap:12px;flex-wrap:wrap">
-          <div class="field grow"><label for="f-brand">البراند</label>
-            <input class="input" id="f-brand" name="brand" value="${esc(item.brand || '')}" style="min-height:52px;width:100%"></div>
-          <div class="field grow"><label for="f-price">السعر بالجنيه</label>
-            <input class="input" id="f-price" name="price" type="number" inputmode="decimal" min="0" value="${item.price ?? ''}" style="min-height:52px;width:100%">
+          <input class="input" id="f-tags" name="tags" value="${esc((item.tags || []).join('، '))}" placeholder="مناسبات، جامعة، شغل"></div>
+        <div class="field-row field-row-wrap">
+          <div class="field"><label for="f-brand">البراند</label>
+            <input class="input" id="f-brand" name="brand" value="${esc(item.brand || '')}"></div>
+          <div class="field"><label for="f-price">السعر بالجنيه</label>
+            <input class="input num" id="f-price" name="price" type="number" inputmode="decimal" min="0" value="${item.price ?? ''}">
             <p class="error-text" data-err="price" hidden></p></div>
         </div>
         <div class="field"><label for="f-purchased">تاريخ الشراء</label>
-          <input class="input" id="f-purchased" name="purchasedAt" type="date" max="${store.today}" value="${esc(item.purchasedAt || '')}" style="min-height:52px;width:100%">
+          <input class="input num" id="f-purchased" name="purchasedAt" type="date" max="${store.today}" value="${esc(item.purchasedAt || '')}">
           <p class="error-text" data-err="purchasedAt" hidden></p></div>
         <div class="field"><label for="f-notes">ملاحظات</label>
-          <textarea class="input" id="f-notes" name="notes" rows="2" style="width:100%">${esc(item.notes || '')}</textarea></div>
+          <textarea class="input" id="f-notes" name="notes" rows="2">${esc(item.notes || '')}</textarea></div>
         ${fields.map((f) => {
           const v = (item.customValues || {})[f.id] ?? '';
           const input = f.type === 'choice'
-            ? `<select class="input" name="cf:${esc(f.id)}" style="min-height:52px;width:100%">
+            ? `<select class="input select" name="cf:${esc(f.id)}">
                  <option value="">—</option>${f.options.map((o) => `<option ${String(v) === String(o) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
             : f.type === 'boolean'
-              ? `<select class="input" name="cf:${esc(f.id)}" style="min-height:52px;width:100%">
+              ? `<select class="input select" name="cf:${esc(f.id)}">
                    <option value="">—</option><option value="yes" ${v === 'yes' || v === true ? 'selected' : ''}>أيوه</option>
                    <option value="no" ${v === 'no' || v === false ? 'selected' : ''}>لأ</option></select>`
               : `<input class="input" name="cf:${esc(f.id)}" type="${f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}"
-                   ${f.type === 'number' ? 'inputmode="decimal"' : ''} value="${esc(v)}" style="min-height:52px;width:100%">`;
+                   ${f.type === 'number' ? 'inputmode="decimal"' : ''} value="${esc(v)}">`;
           return `<div class="field"><label>${esc(f.label)}${f.required && !v ? ' <span class="badge">ناقص</span>' : ''}</label>${input}</div>`;
         }).join('')}
       </details>
-      <button type="submit" class="btn btn-primary" style="min-height:52px;width:100%;margin-top:12px">احفظ التعديل</button>`;
+      <button type="submit" class="btn btn-primary btn-block">احفظ التعديل</button>`;
 
     form.addEventListener('input', () => { dirty = true; });
     // تغيير اللون يعيد تلوين الأيقونة فورًا بنفس اللون المختار.
@@ -328,15 +336,15 @@ export async function render(root, store, nav, params = {}) {
         const dot = art.querySelector('.garment-dot');
         if (dot) dot.style.background = vars['--garment'];
       });
+      const metaDot = root.querySelector('.item-meta .color-dot');
+      if (metaDot) metaDot.style.setProperty('--dot', vars['--garment']);
     });
     form.querySelectorAll('[data-allowed]').forEach((b) => b.addEventListener('click', () => {
       if (wid(item) === 'inner' && b.dataset.allowed !== 'inner') {
         store.toast('الداخلي ما بيطلعش بره عالمه أبدًا'); return;
       }
-      const on = b.getAttribute('aria-pressed') === 'true';
-      b.setAttribute('aria-pressed', String(!on));
-      b.style.background = !on ? 'var(--primary,#0a6b5e)' : '';
-      b.style.color = !on ? 'var(--on-primary,#fff)' : '';
+      // Selected state is pure CSS via [aria-pressed="true"] — no inline paint.
+      b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
       dirty = true;
     }));
 
@@ -437,6 +445,16 @@ export async function render(root, store, nav, params = {}) {
     } catch { store.toast('ما قدرناش ناخد اللون من النقطة دي، جرّب نقطة تانية'); }
   });
 
+  function openEditForm(focusSelector) {
+    const form = root.querySelector('#edit-form');
+    if (!form.innerHTML) buildEditForm();
+    form.hidden = false;
+    root.querySelector('[data-act="toggle-edit"]')?.setAttribute('aria-expanded', 'true');
+    const target = focusSelector ? form.querySelector(focusSelector) : form;
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (focusSelector) target?.focus({ preventScroll: true });
+  }
+
   // onclick لا addEventListener: إعادة الرسم والتنقل لا تكدّس معالجات قديمة
   // ب closures لقطعة سابقة (كانت تفتح منتقي الأيقونات مرات متكررة).
   root.onclick = async (e) => {
@@ -455,6 +473,13 @@ export async function render(root, store, nav, params = {}) {
           iconId ? `بقت أيقونتها «${garmentIconLabel(iconId)}» بلون ${colorName}` : 'رجعت الأيقونة الافتراضية حسب النوع',
         ),
       });
+    } else if (act === 'photo-menu') {
+      const panel = root.querySelector('#photo-actions');
+      const open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    } else if (act === 'color') {
+      openEditForm('#f-color');
     } else if (act === 'remove-photo') {
       applyVisual({ photoId: null }, 'اتشالت الصورة ورجعت الأيقونة');
     } else if (act === 'default-icon') {
@@ -501,13 +526,13 @@ export async function render(root, store, nav, params = {}) {
       if (inOutfits.length) impact.push(`هتخرج من ${inOutfits.length} طقم محفوظ`);
       if (wears) impact.push(`ويتمسح ${wears} سجل لبس`);
       const sheet = store.openSheet(`
-        <h2 class="section-title" style="margin-top:0">تحذف «${esc(item.name)}» نهائيًا؟</h2>
+        <h2 class="section-title sheet-title">تحذف «${esc(item.name)}» نهائيًا؟</h2>
         <p>${impact.length ? esc(impact.join(' ')) + '.' : 'ما فيش أطقم ولا سجل لبس هيتأثروا.'}
            الحذف النهائي ما فيهوش تراجع.</p>
-        <div style="display:grid;gap:12px;margin-top:12px">
-          <button type="button" class="btn btn-primary" data-d="archive" style="min-height:52px">أرشفها بدل الحذف</button>
-          <button type="button" class="btn" data-d="delete" style="min-height:52px;background:var(--danger,#b3261e);color:#fff">احذف نهائيًا</button>
-          <button type="button" class="btn btn-outline" data-d="cancel" style="min-height:52px">إلغاء</button>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-primary" data-d="archive">أرشفها بدل الحذف</button>
+          <button type="button" class="btn btn-danger-solid" data-d="delete">احذف نهائيًا</button>
+          <button type="button" class="btn btn-tertiary" data-d="cancel">إلغاء</button>
         </div>`);
       sheet.el.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', async () => {
         sheet.close();

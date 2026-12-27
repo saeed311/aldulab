@@ -18,7 +18,7 @@ const ROLE_LABEL = {
   shoes: 'حذاء', accessory: 'إكسسوار', inner_top: 'داخلي علوي',
   inner_bottom: 'داخلي سفلي', socks: 'شراب',
 };
-const ROLE_ORDER = ['outer', 'top', 'one', 'bottom', 'inner_top', 'inner_bottom', 'shoes', 'socks', 'accessory'];
+const ROLE_ORDER = ['top', 'one', 'bottom', 'shoes', 'inner_top', 'inner_bottom', 'socks', 'accessory', 'outer'];
 const REQUIRED = {
   outing: ['top', 'bottom', 'shoes'], out: ['top', 'bottom', 'shoes'],
   home: ['top', 'bottom'], inner: ['inner_top', 'inner_bottom'], under: ['inner_top', 'inner_bottom'],
@@ -28,7 +28,7 @@ const STATUS_AR = { clean: 'نظيفة', needs_wash: 'يحتاج غسيل', wash
 
 // حالة الشاشة تعيش خارج render حتى لا يضيع البناء عند store.refresh()
 const S = {
-  view: 'list', worldFilter: 'all', sort: 'least', detailId: null,
+  view: 'list', worldFilter: 'all', sort: 'least', detailId: null, menuId: null,
   builder: null, // {world, sel:{role:itemId}, locked:Set, name, editingId, animShown, msg}
 };
 
@@ -69,9 +69,8 @@ function isAvailable(store, item) {
 function tile(item, cls = '') {
   // Art only: itemTile() is a <button>; nesting it inside another button
   // makes the browser split them and collapses the strip (overhaul P0).
-  const hex = /^#[0-9a-f]{6}$/i.test(item.colorHex || '') ? item.colorHex : '#8a8f98';
-  if (item.photoId) return `<img class="piece ${cls}" data-photo="${esc(item.photoId)}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:${hex}">`;
-  return `<span class="piece-art">${common.garmentArt(item)}</span>`;
+  if (item.photoId) return `<span class="piece-tray ${cls}"><img class="piece-photo" data-photo="${esc(item.photoId)}" alt=""></span>`;
+  return `<span class="piece-tray ${cls}">${common.garmentArt(item)}</span>`;
 }
 function badge(store, item) {
   const html = safe(() => statusBadge(item), null);
@@ -151,31 +150,32 @@ function renderList(root, store, nav) {
   });
 
   root.innerHTML = `
-    <h1 class="display-title">الأطقم</h1>
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <p class="muted">${store.outfits.length} طقم محفوظ</p>
-      <button class="btn btn-primary" data-act="new" style="min-height:48px">${safe(() => icon('plus'), '')} ركّب طقم جديد</button>
+    <section >
+    <div class="segmented" role="group" aria-label="تصفية بالعالم">
+      <button type="button" class="segmented-option" data-world="all" aria-pressed="${S.worldFilter === 'all'}">الكل</button>
+      ${worlds.map((w) => `<button type="button" class="segmented-option" data-world="${esc(w.id)}" aria-pressed="${S.worldFilter === w.id}">${esc(w.name)}</button>`).join('')}
     </div>
-    <div class="chip-row" role="tablist" aria-label="تصفية بالعالم">
-      <button class="chip" data-world="all" aria-pressed="${S.worldFilter === 'all'}" style="min-height:48px">الكل</button>
-      ${worlds.map((w) => `<button class="chip" data-world="${esc(w.id)}" aria-pressed="${S.worldFilter === w.id}" style="min-height:48px">${esc(w.name)}</button>`).join('')}
-    </div>
-    <div class="chip-row" aria-label="الفرز">
-      ${[['least', 'الأقل لبسًا'], ['most', 'الأكثر لبسًا'], ['newest', 'الأحدث'], ['name', 'بالاسم']].map(([v, l]) =>
-        `<button class="chip" data-sort="${v}" aria-pressed="${S.sort === v}" style="min-height:48px">${l}</button>`).join('')}
+    <div class="section-head row">
+      <p class="muted grow"><span class="num">${store.outfits.length}</span> طقم محفوظ</p>
+      <label ><span class="sr-only">الفرز</span>
+        <select class="input toolbar-select" data-sort aria-label="فرز الأطقم">
+          ${[['least', 'الأقل لبسًا'], ['most', 'الأكثر لبسًا'], ['newest', 'الأحدث'], ['name', 'بالاسم']].map(([v, l]) =>
+            `<option value="${v}"${S.sort === v ? ' selected' : ''}>${l}</option>`).join('')}
+        </select></label>
     </div>
     ${!store.outfits.length ? `
       <div class="empty-state">
         <div class="anim-wrap">${safe(() => anim('ANIM-09'), '')}</div>
         <p class="section-title">لسه ما حفظتش أطقم</p>
-        <p class="muted">${store.items.length ? 'ركّب أول طقم من قطعك واحفظه هنا عشان ترجعله بسرعة.' : 'ضيف قطع الأول، وبعدين ركّب منها أطقمك.'}</p>
-        <button class="btn btn-primary" data-act="${store.items.length ? 'new' : 'add'}" style="min-height:48px">${store.items.length ? 'ركّب أول طقم' : 'صوّر أول قطعة'}</button>
+        <p class="muted">${store.items.length ? 'دوس زر الإضافة تحت وركّب أول طقم من قطعك، واحفظه هنا عشان ترجعله بسرعة.' : 'ضيف قطع الأول، وبعدين ركّب منها أطقمك.'}</p>
+        ${store.items.length ? '' : '<button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button>'}
       </div>` : !outfits.length ? `
       <div class="empty-state"><p class="section-title">ما فيش أطقم في العالم ده</p>
-      <p class="muted">جرّب عالم تاني أو ركّب طقم جديد هنا.</p></div>` : `
-    <div class="stagger" style="display:grid;gap:12px">
+      <p class="muted">جرّب عالم تاني أو ركّب طقم جديد من زر الإضافة تحت.</p></div>` : `
+    <div class="stagger">
       ${outfits.map((o) => outfitCard(store, o, stats.get(o.id))).join('')}
-    </div>`}`;
+    </div>`}
+    </section>`;
   store.fillPhotos?.(root);
   wireList(root, store, nav);
 }
@@ -185,33 +185,46 @@ function outfitCard(store, o, st) {
   const items = slots.map((s) => store.items.find((i) => i.id === s.itemId)).filter(Boolean);
   const missing = slots.length - items.length;
   const unavailable = items.filter((i) => !isAvailable(store, i));
+  const menuOpen = S.menuId === o.id;
   return `
-  <article class="card label-card" data-outfit="${esc(o.id)}">
-    <button class="row" data-act="open" data-id="${esc(o.id)}" style="width:100%;min-height:48px;text-align:start;background:none;border:0;color:inherit;cursor:pointer" aria-label="تفاصيل طقم ${esc(o.name)}">
-      <span class="grow"><strong>${esc(o.name)}</strong><br>
-      <span class="muted small">${esc(wLabel(store, o.world ?? o.worldId))} · اتلبس ${st.count} ${st.count === 1 ? 'مرة' : 'مرات'} · آخر لبس: ${esc(fmtDate(st.last))}</span></span>
-      ${unavailable.length ? `<span class="badge">${unavailable.some((i) => itemStatus(i) === 'washing') ? 'قطعة منه في الغسيل' : 'قطعة منه غير متاحة'}</span>` : ''}
-      ${missing ? `<span class="badge">ناقص ${missing} قطعة اتحذفت</span>` : ''}
-    </button>
-    <div class="piece-row" style="display:flex;gap:12px;overflow-x:auto;padding-block:8px">
-      ${items.map((i) => `<span style="flex:0 0 72px">${tile(i)}<span class="small piece-name">${esc(i.name)}</span></span>`).join('')}
+  <article class="card ticket outfit-card" data-outfit="${esc(o.id)}">
+    <div class="section-head row">
+      <button type="button" class="ticket-head row-main" data-act="open" data-id="${esc(o.id)}" aria-label="تفاصيل طقم ${esc(o.name)}">
+        <span class="row-title">${esc(o.name)}</span><br><span class="row-sub">${esc(wLabel(store, o.world ?? o.worldId))} · اتلبس <span class="num">${st.count}</span> ${st.count === 1 ? 'مرة' : 'مرات'} · آخر لبس: ${esc(fmtDate(st.last))}</span>
+      </button>
+      <span class="overflow-wrap">
+        <button type="button" class="btn btn-tertiary btn-ghost icon-btn" data-act="menu" data-id="${esc(o.id)}"
+          aria-haspopup="menu" aria-expanded="${menuOpen}" aria-label="خيارات طقم ${esc(o.name)}">${safe(() => icon('dots-three-vertical'), '⋮')}</button>
+        ${menuOpen ? `<span class="overflow-menu card group-card" role="menu">
+          <button type="button" class="overflow-item list-row sheet-choice" role="menuitem" data-act="duplicate" data-id="${esc(o.id)}">${safe(() => icon('copy'), '')} انسخ وعدّل</button>
+          <button type="button" class="overflow-item list-row sheet-choice" role="menuitem" data-act="template" data-id="${esc(o.id)}">${safe(() => icon('stack'), '')} احفظه كقالب</button>
+          <span class="overflow-sep" aria-hidden="true"></span>
+          <button type="button" class="overflow-item overflow-danger list-row sheet-choice" role="menuitem" data-act="delete" data-id="${esc(o.id)}">${safe(() => icon('trash'), '')} احذف الطقم</button>
+        </span>` : ''}
+      </span>
     </div>
-    <div class="row" style="flex-wrap:wrap;gap:12px">
-      <button class="btn btn-primary" data-act="wear" data-id="${esc(o.id)}" style="min-height:48px">لبسته النهاردة</button>
-      <button class="btn btn-outline" data-act="duplicate" data-id="${esc(o.id)}" style="min-height:48px">انسخ وعدّل</button>
-      <button class="btn btn-outline" data-act="template" data-id="${esc(o.id)}" style="min-height:48px">احفظه كقالب</button>
-      <button class="btn btn-danger" data-act="delete" data-id="${esc(o.id)}" style="min-height:48px">احذف الطقم</button>
+    ${unavailable.length || missing ? `<div class="row">
+      ${unavailable.length ? `<span class="badge">${unavailable.some((i) => itemStatus(i) === 'washing') ? 'قطعة منه في الغسيل' : 'قطعة منه غير متاحة'}</span>` : ''}
+      ${missing ? `<span class="badge">ناقص <span class="num">${missing}</span> قطعة اتحذفت</span>` : ''}
+    </div>` : ''}
+    <div class="ticket-pieces" style="--piece-count:${Math.min(Math.max(items.length, 1), 5)}">
+      ${items.map((i) => `<span class="ticket-piece">${tile(i)}<span class="small piece-name">${esc(i.name)}</span></span>`).join('')}
+    </div>
+    <div class="outfit-actions">
+      <button type="button" class="btn btn-primary grow" data-act="wear" data-id="${esc(o.id)}">لبسته النهاردة</button>
     </div>
   </article>`;
 }
 
 function wireList(root, store, nav) {
   root.querySelectorAll('[data-world]').forEach((b) => b.addEventListener('click', () => { S.worldFilter = b.dataset.world; renderList(root, store, nav); }));
-  root.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => { S.sort = b.dataset.sort; renderList(root, store, nav); }));
+  root.querySelector('[data-sort]')?.addEventListener('change', (e) => { S.sort = e.target.value; renderList(root, store, nav); });
   root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
     const o = store.outfits.find((x) => x.id === b.dataset.id);
     if (b.dataset.act === 'new') { startBuilder(store, {}); S.view = 'builder'; renderBuilder(root, store, nav); }
     if (b.dataset.act === 'add') nav.go('wardrobe');
+    if (b.dataset.act === 'menu') { S.menuId = S.menuId === b.dataset.id ? null : b.dataset.id; renderList(root, store, nav); return; }
+    S.menuId = null;
     if (!o) return;
     if (b.dataset.act === 'open') { S.view = 'detail'; S.detailId = o.id; renderDetail(root, store, nav); }
     if (b.dataset.act === 'wear') await wearOutfit(root, store, nav, o);
@@ -231,30 +244,34 @@ function renderDetail(root, store, nav) {
     .filter((w) => w.outfitId === o.id || keyOf(arr(w.itemIds)) === keyOf(outfitItemIds(o)))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   root.innerHTML = `
-    <button class="btn btn-outline" data-act="back" style="min-height:48px">${safe(() => icon('caret-right'), '')} رجوع للأطقم</button>
+    <section >
+    <button type="button" class="btn btn-tertiary btn-ghost" data-act="back">${safe(() => icon('caret-right'), '')} رجوع للأطقم</button>
     <h1 class="display-title">${esc(o.name)}</h1>
-    <p class="muted">${esc(wLabel(store, o.world ?? o.worldId))} · اتلبس ${st.count} ${st.count === 1 ? 'مرة' : 'مرات'} · آخر لبس: ${esc(fmtDate(st.last))}</p>
-    <div style="display:grid;gap:12px">
+    <p class="muted">${esc(wLabel(store, o.world ?? o.worldId))} · اتلبس <span class="num">${st.count}</span> ${st.count === 1 ? 'مرة' : 'مرات'} · آخر لبس: ${esc(fmtDate(st.last))}</p>
+    <div class="card ticket">
       ${slots.map((s) => {
         const i = store.items.find((x) => x.id === s.itemId);
-        return `<div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
-          <span style="flex:0 0 56px">${i ? tile(i) : ''}</span>
+        return `<div class="list-row">
+          <span class="strip-thumb">${i ? tile(i) : ''}</span>
           <span class="grow"><strong>${esc(roleLabel(store, s.role))}</strong><br>
           <span class="muted">${i ? esc(i.name) : 'قطعة اتحذفت من الدولاب'}</span></span>
           ${i ? badge(store, i) : '<span class="badge">ناقص</span>'}
         </div>`;
       }).join('')}
     </div>
-    <div class="row" style="flex-wrap:wrap;gap:12px;margin-top:16px">
-      <button class="btn btn-primary" data-act="wear" style="min-height:48px">لبسته النهاردة</button>
-      <button class="btn btn-outline" data-act="duplicate" style="min-height:48px">انسخ وعدّل</button>
-      <button class="btn btn-outline" data-act="template" style="min-height:48px">احفظه كقالب</button>
-      <button class="btn btn-danger" data-act="delete" style="min-height:48px">احذف الطقم</button>
+    <div class="row-actions">
+      <button type="button" class="btn btn-primary grow" data-act="wear">لبسته النهاردة</button>
+      <button type="button" class="btn btn-secondary btn-outline" data-act="duplicate">انسخ وعدّل</button>
+      <button type="button" class="btn btn-secondary btn-outline" data-act="template">احفظه كقالب</button>
     </div>
-    <h2 class="section-title">تاريخ اللبس</h2>
-    ${history.length ? history.map((w) => `<div class="list-row row" style="min-height:48px;align-items:center">
-        <span class="grow">${esc(fmtDate(w.date))}</span><span class="muted small">${esc(wLabel(store, w.world ?? w.worldId))}</span></div>`).join('')
-      : '<p class="muted">لسه ما اتسجلش لبس للطقم ده.</p>'}`;
+    <div class="section-head"><h2 class="section-title">تاريخ اللبس</h2></div>
+    ${history.length ? `<div class="card">${history.map((w) => `<div class="list-row row">
+        <span class="grow">${esc(fmtDate(w.date))}</span><span class="muted small">${esc(wLabel(store, w.world ?? w.worldId))}</span></div>`).join('')}</div>`
+      : '<p class="muted">لسه ما اتسجلش لبس للطقم ده.</p>'}
+    <div class="delete-action">
+      <button type="button" class="btn btn-tertiary btn-danger" data-act="delete">${safe(() => icon('trash'), '')} احذف الطقم</button>
+    </div>
+    </section>`;
   store.fillPhotos?.(root);
   root.querySelector('[data-act="back"]').addEventListener('click', () => { S.view = 'list'; renderList(root, store, nav); });
   root.querySelector('[data-act="wear"]').addEventListener('click', () => wearOutfit(root, store, nav, o));
@@ -450,43 +467,62 @@ function renderBuilder(root, store, nav) {
   const match = sugg.find((s) => keyOf(s.itemIds) === keyOf(currentIds)) || null;
   const score = match ? match.score : null;
   const suggestedName = b.name || suggestName(store);
+  // Compact preview of the current selection, in task order, so the whole
+  // outfit is visible before scrolling the slot rows.
+  const preview = roles.map((role) => {
+    const item = store.items.find((i) => i.id === b.sel[role]);
+    return `<span class="ticket-piece${item ? '' : ' preview-empty'}">
+      ${item ? tile(item) : '<span class="piece-tray preview-placeholder" aria-hidden="true"></span>'}
+      <span class="piece-role">${esc(roleLabel(store, role))}</span>
+      <span class="small piece-name">${item ? esc(item.name) : 'لسه فاضي'}</span>
+    </span>`;
+  }).join('');
 
   root.innerHTML = `
-    <button class="btn btn-outline" data-act="back" style="min-height:48px">${safe(() => icon('caret-right'), '')} رجوع للأطقم</button>
+    <section >
+    <button type="button" class="btn btn-tertiary btn-ghost" data-act="back">${safe(() => icon('caret-right'), '')} رجوع للأطقم</button>
     <h1 class="display-title">ركّب طقمك</h1>
     <p class="muted">مرّر كل صف أو استخدم زراري السابق والتالي، واقفل اللي يعجبك وولّد الباقي حواليه.</p>
-    <div class="chip-row" aria-label="اختيار العالم">
-      ${worlds.map((w) => `<button class="chip" data-bworld="${esc(w.id)}" aria-pressed="${b.world === w.id}" style="min-height:48px">${esc(w.name)}</button>`).join('')}
+    <div class="segmented" role="group" aria-label="اختيار العالم">
+      ${worlds.map((w) => `<button type="button" class="segmented-option" data-bworld="${esc(w.id)}" aria-pressed="${b.world === w.id}">${esc(w.name)}</button>`).join('')}
     </div>
+    ${store.items.length ? `<div class="card ticket" aria-label="معاينة الطقم الحالي">
+      <div class="ticket-pieces" style="--piece-count:${Math.min(Math.max(roles.length, 1), 7)}">${preview}</div>
+    </div>` : ''}
     ${showAnim ? `<div class="anim-wrap" aria-hidden="true">${safe(() => anim('ANIM-09'), '')}</div>
       <p class="muted" role="status">الطقم اكتمل، كل الأدوار موجودة.</p>` : ''}
     ${b.msg ? `<p class="error-text" role="alert">${esc(b.msg)}</p>` : ''}
     ${!store.items.length ? `<div class="empty-state"><div class="anim-wrap">${safe(() => anim('ANIM-09'), '')}</div>
       <p class="section-title">لسه ما فيش قطع تركّب منها</p>
-      <button class="btn btn-primary" data-act="add" style="min-height:48px">صوّر أول قطعة</button></div>` : ''}
+      <button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button></div>` : ''}
     ${roles.map((role) => roleRow(store, role)).join('')}
-    <section class="card label-card" aria-live="polite">
-      <div class="row" style="align-items:center;justify-content:space-between">
-        <h2 class="section-title">درجة التناسق</h2>
-        <strong class="num">${score == null ? '—' : score.toFixed(2)}</strong>
+    <section class="card" aria-live="polite">
+      <div class="section-head row">
+        <h2 class="section-title grow">درجة التناسق</h2>
+        <strong class="num score-value">${score == null ? '—' : Math.round(score)}</strong>
       </div>
       ${match?.reason ? `<p>${esc(match.reason)}</p>` : '<p class="muted">تركيبتك اليدوية دي مش من اقتراحات المحرك الحالية، فما فيش درجة صادقة لها. دوس «ولّد حول المقفل» عشان تشوف أقرب اقتراح بدرجته وسببه.</p>'}
       ${match?.parts ? `<div>${partsHtml(match.parts)}</div>` : ''}
-      ${problems.length ? `<h3 class="section-title">مشاكل في التركيبة</h3>
-        <ul>${problems.map((p) => `<li class="error-text">${esc(p)}</li>`).join('')}</ul>
+      ${problems.length ? `<div class="section-head"><h3 class="field-label">مشاكل في التركيبة</h3></div>
+        <ul class="problem-list">${problems.map((p) => `<li class="error-text">${esc(p)}</li>`).join('')}</ul>
         <p class="hint">تقدر تحفظ الطقم ناقص وهيتوسم إنه ناقص لحد ما تكمّله.</p>`
         : '<p class="muted">التركيبة سليمة وكل الأدوار المطلوبة موجودة.</p>'}
     </section>
-    <div class="field">
-      <label for="outfit-name">اسم الطقم</label>
-      <input class="input" id="outfit-name" value="${esc(suggestedName)}" maxlength="60" style="min-height:48px">
+    <div class="field field">
+      <label class="field-label" for="outfit-name">اسم الطقم</label>
+      <input class="input" id="outfit-name" value="${esc(suggestedName)}" maxlength="60">
     </div>
-    <div class="row" style="flex-wrap:wrap;gap:12px">
-      <button class="btn btn-primary" data-act="save" style="min-height:48px">احفظ الطقم</button>
-      <button class="btn btn-outline" data-act="wear" style="min-height:48px">لبسته النهاردة</button>
-      <button class="btn btn-outline" data-act="shuffle" style="min-height:48px">${safe(() => icon('shuffle'), '')} ولّد حول المقفل</button>
-      <button class="btn btn-outline" data-act="template" style="min-height:48px">احفظه كقالب</button>
-    </div>`;
+    <div class="row-actions">
+      <button type="button" class="btn btn-secondary btn-outline" data-act="wear">لبسته النهاردة</button>
+      <button type="button" class="btn btn-secondary btn-outline" data-act="shuffle">${safe(() => icon('shuffle'), '')} ولّد حول المقفل</button>
+      <button type="button" class="btn btn-tertiary btn-ghost" data-act="template">احفظه كقالب</button>
+    </div>
+    <div class="action-bar">
+      <div class="action-bar-row row">
+        <button type="button" class="btn btn-primary grow" data-act="save">احفظ الطقم</button>
+      </div>
+    </div>
+    </section>`;
   store.fillPhotos?.(root);
   wireBuilder(root, store, nav, roles);
 }
@@ -495,8 +531,8 @@ function partsHtml(parts) {
   const labels = { neglect: 'إنقاذ المنسي', antiRepeat: 'منع التكرار', repeat: 'منع التكرار', color: 'تناسق الألوان', colors: 'تناسق الألوان', context: 'ملاءمة السياق', preferences: 'تفضيلاتي' };
   const entries = Array.isArray(parts) ? parts.map((p) => [p.key || p.name, p.value ?? p.score]) : Object.entries(parts);
   return entries.filter(([, v]) => typeof v === 'number')
-    .map(([k, v]) => `<div class="row" style="justify-content:space-between;min-height:48px;align-items:center">
-      <span>${esc(labels[k] || k)}</span><strong class="num">${v.toFixed(2)}</strong></div>`).join('');
+    .map(([k, v]) => `<div class="list-row">
+      <span class="grow">${esc(labels[k] || k)}</span><strong class="num">${Math.round(v)}</strong></div>`).join('');
 }
 function suggestName(store) {
   const b = S.builder;
@@ -509,30 +545,31 @@ function roleRow(store, role) {
   const cands = candidates(store, b.world, role);
   const locked = b.locked.has(role);
   const required = (REQUIRED[b.world] || []).includes(role);
+  const head = (controls = '') => `
+    <div class="builder-row-head">
+      <h2 class="section-title grow">${esc(roleLabel(store, role))}</h2>
+      <span class="badge${required ? ' badge-accent' : ''}">${required ? 'مطلوب' : 'اختياري'}</span>
+      ${controls}
+    </div>`;
   if (!cands.length) {
-    return `<section class="card" aria-label="${esc(roleLabel(store, role))}">
-      <div class="row" style="justify-content:space-between;align-items:center">
-        <h2 class="section-title">${esc(roleLabel(store, role))}${required ? ' (مطلوب)' : ''}</h2></div>
+    return `<section class="card builder-row" aria-label="${esc(roleLabel(store, role))}">
+      ${head()}
       <p class="muted">ما فيش قطع ${esc(roleLabel(store, role))} نظيفة في عالم ${esc(wLabel(store, b.world))} دلوقتي، والدور ده هيبقى ناقص في الطقم.</p>
     </section>`;
   }
-  return `<section class="card" aria-label="${esc(roleLabel(store, role))}">
-    <div class="row" style="justify-content:space-between;align-items:center;gap:12px">
-      <h2 class="section-title">${esc(roleLabel(store, role))}${required ? ' (مطلوب)' : ' (اختياري)'}</h2>
-      <div class="row" style="gap:12px">
-        <button class="btn btn-outline" data-step="-1" data-role="${esc(role)}" aria-label="القطعة السابقة في ${esc(roleLabel(store, role))}" style="width:48px;height:48px;padding:0;flex:0 0 auto">${safe(() => icon('caret-right'), 'السابق')}</button>
-        <button class="btn btn-outline" data-step="1" data-role="${esc(role)}" aria-label="القطعة التالية في ${esc(roleLabel(store, role))}" style="width:48px;height:48px;padding:0;flex:0 0 auto">${safe(() => icon('caret-left'), 'التالي')}</button>
-        <button class="btn ${locked ? 'btn-primary' : 'btn-outline'}" data-lock="${esc(role)}" aria-pressed="${locked}" style="min-height:48px">
+  return `<section class="card builder-row" aria-label="${esc(roleLabel(store, role))}">
+    ${head(`<span class="builder-nav">
+        <button type="button" class="btn btn-secondary btn-outline icon-btn" data-step="-1" data-role="${esc(role)}" aria-label="القطعة السابقة في ${esc(roleLabel(store, role))}">${safe(() => icon('caret-right'), 'السابق')}</button>
+        <button type="button" class="btn btn-secondary btn-outline icon-btn" data-step="1" data-role="${esc(role)}" aria-label="القطعة التالية في ${esc(roleLabel(store, role))}">${safe(() => icon('caret-left'), 'التالي')}</button>
+        <button type="button" class="btn ${locked ? 'btn-primary is-locked' : 'btn-secondary btn-outline'}" data-lock="${esc(role)}" aria-pressed="${locked}">
           ${safe(() => icon(locked ? 'lock-simple' : 'lock-simple-open'), '')} ${locked ? 'مقفل' : 'اقفل'}</button>
-      </div>
-    </div>
-    <div class="piece-row" data-row="${esc(role)}" tabindex="0" aria-label="قطع ${esc(roleLabel(store, role))}، مرّر أو اختار"
-      style="display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:8px">
+      </span>`)}
+    <div class="piece-row strip-fade" data-row="${esc(role)}" tabindex="0" aria-label="قطع ${esc(roleLabel(store, role))}، مرّر أو اختار">
       ${cands.map((i) => {
         const selected = b.sel[role] === i.id;
-        return `<button class="piece" data-pick="${esc(i.id)}" data-role="${esc(role)}" aria-pressed="${selected}"
-          aria-label="${esc(i.name)}${selected ? '، مختارة' : ''}"
-          style="flex:0 0 112px;scroll-snap-align:center;min-height:48px;background:none;color:inherit;cursor:pointer;border-radius:16px;border:${selected ? '3px solid currentColor' : '1px solid transparent'};padding:6px">
+        return `<button type="button" class="piece" data-pick="${esc(i.id)}" data-role="${esc(role)}" aria-pressed="${selected}"
+          aria-label="${esc(i.name)}${selected ? '، مختارة' : ''}">
+          ${selected ? `<span class="choice-check" aria-hidden="true">${safe(() => icon('check'), '')}</span>` : ''}
           ${tile(i)}
           <span class="small piece-name">${esc(i.name)}</span>
           ${badge(store, i)}
