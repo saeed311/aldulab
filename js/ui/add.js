@@ -8,6 +8,8 @@ import * as repo from '../data/repo.js';
 import * as photosMod from '../data/photos.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
+import { openIconPicker } from './icon-picker.js';
+import { defaultGarmentIcon, garmentIconLabel } from '../domain/garment-icons.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -24,13 +26,13 @@ const CATS_FALLBACK = [
   { id: 'inner', label: 'داخلي' }, { id: 'accessory', label: 'إكسسوار' },
 ];
 const SUBS = {
-  top: ['تيشيرت', 'قميص', 'بولو', 'سويت شيرت', 'هودي', 'بلوفر', 'صديري'],
-  bottom: ['بنطلون جينز', 'بنطلون قماش', 'شورت'],
-  one: ['جلابية', 'بدلة', 'بيجامة كاملة', 'ترنج كامل'],
-  outer: ['جاكت', 'بالطو', 'كارديجان'],
-  shoes: ['كوتشي', 'حذاء جلد', 'صندل', 'شبشب بيت'],
-  inner: ['فانلة داخلية', 'بوكسر', 'سليب', 'شراب'],
-  accessory: ['ساعة', 'نظارة', 'كاب', 'حزام', 'شنطة ظهر'],
+  top: ['تيشيرت', 'تيشيرت بكم', 'قميص بأكمام', 'قميص نص كم', 'بولو', 'بلوزة', 'بلوفر', 'هايكول', 'سويت شيرت', 'هودي', 'صديري'],
+  bottom: ['بنطلون جينز', 'بنطلون قماش', 'شروال', 'شورت', 'تنورة', 'ليجن', 'بنطلون رياضي'],
+  one: ['جلابية خروج', 'عباية', 'فستان', 'بدلة', 'بيجامة كاملة', 'روب', 'ترنج كامل'],
+  outer: ['جاكت', 'جاكت جينز', 'جاكت جلد', 'جاكت منفوخ', 'بالطو', 'بليزر', 'كارديجان'],
+  shoes: ['كوتشي', 'كوتشي جري', 'حذاء كلاسيك', 'بوت', 'صندل', 'شبشب'],
+  inner: ['فانلة داخلية', 'بوكسر', 'سليب', 'طقم داخلي', 'طقم حراري', 'شراب'],
+  accessory: ['كاب', 'آيس كاب', 'شال / كوفية', 'جوانتي', 'حزام', 'كرافتة', 'ساعة', 'نظارة', 'نظارة شمس', 'شنطة ظهر', 'شنطة يد', 'محفظة', 'عطر'],
 };
 const SEASONS = [{ id: 'summer', label: 'صيفي' }, { id: 'winter', label: 'شتوي' }, { id: 'all', label: 'طوال السنة' }];
 const MAX_BATCH = 30;
@@ -40,13 +42,20 @@ function defList(store, kind, fallback) {
   const d = store.settings.definitions || store.definitions || {};
   const arr = Array.isArray(d) ? d.filter((x) => x.kind === kind) : (d[kind] || d[kind + 's'] || []);
   const norm = (arr || []).filter((x) => x && !x.archived)
-    .map((x) => ({ id: x.id, label: x.labelAr || x.label || x.name || x.id }));
+    .map((x) => ({ id: x.id, label: x.labelAr || x.label || x.name || x.id, raw: x }));
   return norm.length ? norm : fallback;
 }
 
 export async function render(root, store, nav, params = {}) {
   const worlds = defList(store, 'world', WORLDS_FALLBACK);
   const cats = defList(store, 'category', CATS_FALLBACK);
+  // الأنواع من تعريفات المستخدم نفسها (تشمل الجديد: هايكول، شروال...)،
+  // والاحتياطي المدمج لو التعريفات ناقصة.
+  const subsFor = (catId) => {
+    const fromDefs = cats.find((c) => c.id === catId)?.raw?.subs
+      ?.filter((x) => x && !x.archived).map((x) => x.name);
+    return fromDefs?.length ? fromDefs : (SUBS[catId] || []);
+  };
   const firstTime = store.items.length === 0 && !store.settings.addGuideSeen;
 
   // drafts: [{photo:{blob,thumbBlob,width,height}|null, previewUrl, colorHex, colorName,
@@ -106,7 +115,7 @@ export async function render(root, store, nav, params = {}) {
       <div class="card label-card">
         ${d.previewUrl
           ? `<img src="${esc(d.previewUrl)}" alt="صورة القطعة" id="draft-photo" style="width:100%;max-height:40dvh;object-fit:cover;border-radius:12px;display:block">`
-          : common.garmentArt({ category: d.category, subcategory: d.subcategory, colorHex: d.colorHex }, 'garment-art-lg')}
+          : common.garmentArt({ category: d.category, subcategory: d.subcategory, colorHex: d.colorHex, iconId: d.iconId }, 'garment-art-lg')}
         <div class="row" style="align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
           <span style="width:40px;height:40px;border-radius:10px;background:${esc(d.colorHex || '#ccc')};border:1px solid var(--border,#ddd);flex:none"></span>
           <div class="grow">
@@ -121,12 +130,27 @@ export async function render(root, store, nav, params = {}) {
           `<span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;background:${esc(c.hex)};border:1px solid var(--border,#ddd)"></span> ${esc(c.name || '')}`).join(' · ')}</p>` : ''}
       </div>
 
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn btn-outline grow" data-act="pick-icon" style="min-height:52px">${icon('palette')} اختار أيقونة${d.iconId ? `: ${esc(garmentIconLabel(d.iconId))}` : ''}</button>
+        <label class="btn btn-outline grow" style="min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center">
+          ${icon('image-square')} ${d.previewUrl ? 'غيّر الصورة' : 'ارفع صورة من عندك'}
+          <input type="file" accept="image/*" id="draft-photo-input" hidden>
+        </label>
+        ${d.previewUrl ? '<button type="button" class="btn btn-outline grow" data-act="remove-photo" style="min-height:52px">شيل الصورة وارجع للأيقونة</button>' : ''}
+        ${d.iconId ? '<button type="button" class="btn btn-outline grow" data-act="default-icon" style="min-height:52px">الافتراضي حسب النوع</button>' : ''}
+      </div>
+      <p class="hint">${d.previewUrl
+        ? 'الصورة هي المعروضة؛ اختيار أيقونة هيشيل الصورة من العرض.'
+        : d.iconId
+          ? `الأيقونة المختارة: «${esc(garmentIconLabel(d.iconId))}» بلون القطعة.`
+          : `الأيقونة الافتراضية حسب النوع: «${esc(garmentIconLabel(defaultGarmentIcon(d.category, d.subcategory)))}».`}</p>
+
       <h3 class="section-title">العالم</h3>
       ${chipRow('world', worlds, d.world)}
       <h3 class="section-title">الفئة</h3>
       ${chipRow('cat', cats, d.category)}
-      ${d.category && SUBS[d.category] ? `<div style="height:8px"></div>
-        ${chipRow('sub', SUBS[d.category].map((s) => ({ id: s, label: s })), d.subcategory)}` : ''}
+      ${d.category && subsFor(d.category).length ? `<div style="height:8px"></div>
+        ${chipRow('sub', subsFor(d.category).map((s) => ({ id: s, label: s })), d.subcategory)}` : ''}
 
       <div class="field" style="margin-top:16px">
         <label for="d-name">الاسم</label>
@@ -196,7 +220,7 @@ export async function render(root, store, nav, params = {}) {
           secondaryColors: res?.secondaryColors || res?.colors?.slice(1, 3) || [],
           name: res?.suggestedName || res?.nameSuggestion || '',
           world: null, category: null, subcategory: '',
-          season: 'all', formality: 2, copies: 1, nameTouched: false,
+          season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
         });
       } catch {
         drafts.push({ error: 'الصورة دي ما اتفتحتش، جرّب صورة تانية.' });
@@ -225,13 +249,12 @@ export async function render(root, store, nav, params = {}) {
             name: copies > 1 ? `${d.name.trim()} (${c})` : d.name.trim(),
             world: d.world, worldId: d.world, allowedWorlds: [d.world], allowedWorldIds: [d.world],
             category: d.category, categoryId: d.category, subcategory: d.subcategory || '',
-            role: d.category === 'inner' ? 'inner_top' : d.category,
             colorHex: d.colorHex, colorName: d.colorName || '',
             secondaryColors: d.secondaryColors || [],
             season: d.season, seasonId: d.season, formality: Number(d.formality) || 2,
             status: 'clean', statusId: 'clean', statusUntil: null,
             tags: [], brand: '', notes: '', price: null, purchasedAt: null,
-            photoId, customValues: {}, pattern: 0,
+            photoId, iconId: d.iconId || null, customValues: {}, pattern: 0,
           };
           items.push(repo.newItem ? repo.newItem(base)
             : { ...base, id: crypto.randomUUID(), createdAt: Date.now(), updatedAt: Date.now() });
@@ -259,7 +282,7 @@ export async function render(root, store, nav, params = {}) {
       drafts = [{
         photo: null, previewUrl: null, colorHex: '#888888', colorName: '',
         secondaryColors: [], name: '', world: null, category: null, subcategory: '',
-        season: 'all', formality: 2, copies: 1, nameTouched: false,
+        season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
       }];
       idx = 0; draw();
     });
@@ -271,6 +294,23 @@ export async function render(root, store, nav, params = {}) {
       root.querySelector('#d-color')?.addEventListener('input', (e) => { d.colorHex = e.target.value; });
       root.querySelector('#d-copies')?.addEventListener('change', (e) => {
         d.copies = Math.min(30, Math.max(1, Number(e.target.value) || 1)); e.target.value = d.copies;
+      });
+      root.querySelector('#draft-photo-input')?.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > MAX_FILE_MB * 1024 * 1024) { store.toast('الصورة دي كبيرة قوي، اختار نسخة أصغر'); return; }
+        try {
+          const res = await processPhoto(file);
+          const blob = res?.blob || file;
+          if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+          d.photo = { blob, thumbBlob: res?.thumbBlob || blob, width: res?.width, height: res?.height };
+          d.previewUrl = URL.createObjectURL(res?.thumbBlob || blob);
+          const hex = res?.colorHex || res?.colors?.[0]?.hex;
+          if (hex) { d.colorHex = hex; d.colorName = res?.colorName || res?.colors?.[0]?.name || d.colorName; }
+          if (!d.nameTouched && d.category) d.name = suggestName(d);
+          draw();
+          store.toast('اتغيّرت صورة القطعة');
+        } catch { store.toast('الصورة دي ما اتفتحتش، جرّب صورة تانية'); }
       });
       root.querySelector('#draft-photo')?.addEventListener('click', async (e) => {
         if (!photosMod.colorAtPoint || !d.photo) return;
@@ -294,7 +334,8 @@ export async function render(root, store, nav, params = {}) {
     }
   }
 
-  root.addEventListener('click', async (e) => {
+  // onclick لا addEventListener: التنقل بين الشاشات لا يكدّس معالجات قديمة.
+  root.onclick = async (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const d = drafts[idx];
@@ -312,11 +353,29 @@ export async function render(root, store, nav, params = {}) {
       return;
     }
     if (!d) return;
-    if (act === 'drop') { drafts.splice(idx, 1); idx = Math.max(0, Math.min(idx, drafts.length - 1)); draw(); }
+    if (act === 'pick-icon') {
+      openIconPicker(store, {
+        colorHex: d.colorHex,
+        currentIconId: d.iconId || null,
+        defaultIconId: defaultGarmentIcon(d.category, d.subcategory),
+        onPick: (iconId) => {
+          d.iconId = iconId;
+          if (iconId && d.previewUrl) {
+            URL.revokeObjectURL(d.previewUrl);
+            d.photo = null; d.previewUrl = null;
+          }
+          draw();
+        },
+      });
+    } else if (act === 'remove-photo') {
+      if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+      d.photo = null; d.previewUrl = null; draw();
+    } else if (act === 'default-icon') { d.iconId = null; draw(); }
+    else if (act === 'drop') { drafts.splice(idx, 1); idx = Math.max(0, Math.min(idx, drafts.length - 1)); draw(); }
     else if (act === 'world') { d.world = id; if (!d.nameTouched && d.category) d.name = suggestName(d); draw(); }
     else if (act === 'cat') {
       d.category = id;
-      if (!SUBS[id]?.includes(d.subcategory)) d.subcategory = SUBS[id]?.[0] || '';
+      if (!subsFor(id).includes(d.subcategory)) d.subcategory = subsFor(id)[0] || '';
       if (!d.nameTouched) d.name = suggestName(d);
       draw();
     } else if (act === 'sub') { d.subcategory = id; if (!d.nameTouched) d.name = suggestName(d); draw(); }
@@ -337,7 +396,7 @@ export async function render(root, store, nav, params = {}) {
       store.toast('اتطبق العالم والفئة على باقي الصور، راجع الأسماء والألوان');
       draw();
     } else if (act === 'save') saveAll();
-  });
+  };
 
   draw();
   // FAB sheet / onboarding deep-link: open the right input straight away.

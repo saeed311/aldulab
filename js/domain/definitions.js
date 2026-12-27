@@ -28,10 +28,12 @@ const COLOR_IDS = {
   'ليلكي': 'lilac',
 };
 
+// [id, name, {role?, icon?}] — icon معرف أيقونة الملابس الافتراضية للنوع.
 function subs(list) {
-  return list.map(([id, name, role], i) => {
+  return list.map(([id, name, opts], i) => {
     const s = { id, name, sortOrder: i, archived: false };
-    if (role) s.role = role;
+    if (opts?.role) s.role = opts.role;
+    if (opts?.icon) s.icon = opts.icon;
     return s;
   });
 }
@@ -49,61 +51,116 @@ export function defaultDefinitions() {
       {
         id: 'top', name: 'علوي', role: 'top', icon: 't-shirt', sortOrder: 0, archived: false,
         subs: subs([
-          ['tshirt', 'تيشيرت'], ['shirt', 'قميص'], ['polo', 'بولو'],
-          ['sweatshirt', 'سويت شيرت'], ['hoodie', 'هودي'], ['pullover', 'بلوفر'],
-          ['vest', 'صديري'], ['home_tshirt', 'تيشيرت بيت'], ['home_shirt', 'قميص بيت'],
-          ['home_sweatshirt', 'سويت شيرت بيت'], ['sport_tshirt', 'تيشيرت تمرين'],
-          ['sport_hoodie', 'هودي رياضي'], ['sport_sweatshirt', 'سويت شيرت رياضي'],
+          ['tshirt', 'تيشيرت', { icon: 'tshirt' }],
+          ['tshirt_long', 'تيشيرت بكم', { icon: 'tshirt_long' }],
+          ['shirt', 'قميص بأكمام', { icon: 'shirt_long' }],
+          ['shirt_short', 'قميص نص كم', { icon: 'shirt_short' }],
+          ['polo', 'بولو', { icon: 'polo' }],
+          ['blouse', 'بلوزة', { icon: 'blouse' }],
+          ['pullover', 'بلوفر', { icon: 'pullover' }],
+          ['turtleneck', 'هايكول', { icon: 'turtleneck' }],
+          ['sweatshirt', 'سويت شيرت', { icon: 'sweatshirt' }],
+          ['hoodie', 'هودي', { icon: 'hoodie' }],
+          ['vest', 'صديري', { icon: 'vest' }],
+          ['home_tshirt', 'تيشيرت بيت', { icon: 'tshirt' }],
+          ['home_shirt', 'قميص بيت', { icon: 'shirt_long' }],
+          ['home_pullover', 'بلوفر بيت', { icon: 'pullover' }],
+          ['home_sweatshirt', 'سويت شيرت بيت', { icon: 'sweatshirt' }],
+          ['sport_tshirt', 'تيشيرت تمرين', { icon: 'tshirt' }],
+          ['sport_hoodie', 'هودي رياضي', { icon: 'hoodie' }],
+          ['sport_sweatshirt', 'سويت شيرت رياضي', { icon: 'sweatshirt' }],
         ]),
       },
       {
         id: 'bottom', name: 'سفلي', role: 'bottom', icon: 'pants', sortOrder: 1, archived: false,
         subs: subs([
-          ['jeans', 'بنطلون جينز'], ['trousers', 'بنطلون قماش'], ['shorts', 'شورت'],
-          ['pajama_pants', 'بنطلون بيجامة'], ['home_shorts', 'شورت بيت'],
-          ['sport_pants', 'بنطلون رياضي'], ['sport_shorts', 'شورت تمرين'],
+          ['jeans', 'بنطلون جينز', { icon: 'jeans' }],
+          ['trousers', 'بنطلون قماش', { icon: 'trousers' }],
+          ['sirwal', 'شروال', { icon: 'sirwal' }],
+          ['shorts', 'شورت', { icon: 'shorts' }],
+          ['skirt', 'تنورة', { icon: 'skirt' }],
+          ['leggings', 'ليجن', { icon: 'leggings' }],
+          ['pajama_pants', 'بنطلون بيجامة', { icon: 'trousers' }],
+          ['home_pants', 'بنطلون بيت', { icon: 'trousers' }],
+          ['home_shorts', 'شورت بيت', { icon: 'shorts' }],
+          ['sport_pants', 'بنطلون رياضي', { icon: 'sport_pants' }],
+          ['sport_shorts', 'شورت تمرين', { icon: 'shorts' }],
         ]),
       },
       {
         id: 'one', name: 'قطعة واحدة', role: 'one', icon: 'coat-hanger', sortOrder: 2, archived: false,
         subs: subs([
-          ['galabeya', 'جلابية خروج'], ['suit', 'بدلة'], ['pajama', 'بيجامة كاملة'],
-          ['home_galabeya', 'جلابية بيت'], ['robe', 'روب'], ['tracksuit', 'ترنج كامل'],
+          ['galabeya', 'جلابية خروج', { icon: 'galabeya' }],
+          ['abaya', 'عباية', { icon: 'abaya' }],
+          ['dress', 'فستان', { icon: 'dress' }],
+          ['suit', 'بدلة', { icon: 'suit' }],
+          ['pajama', 'بيجامة كاملة', { icon: 'pajama' }],
+          ['home_galabeya', 'جلابية بيت', { icon: 'galabeya' }],
+          ['robe', 'روب', { icon: 'robe' }],
+          ['tracksuit', 'ترنج كامل', { icon: 'tracksuit' }],
         ]),
       },
       {
         id: 'outer', name: 'طبقة خارجية', role: 'outer', icon: 'jacket', sortOrder: 3, archived: false,
         subs: subs([
-          ['jacket', 'جاكت'], ['coat', 'بالطو'], ['cardigan', 'كارديجان'],
-          ['home_jacket', 'جاكت بيت'], ['home_cardigan', 'كارديجان بيت'],
-          ['sport_jacket', 'جاكت رياضي'],
+          ['jacket', 'جاكت', { icon: 'jacket' }],
+          ['denim_jacket', 'جاكت جينز', { icon: 'denim_jacket' }],
+          ['leather_jacket', 'جاكت جلد', { icon: 'leather_jacket' }],
+          ['puffer', 'جاكت منفوخ', { icon: 'puffer' }],
+          ['coat', 'بالطو', { icon: 'coat' }],
+          ['blazer', 'بليزر', { icon: 'blazer' }],
+          ['cardigan', 'كارديجان', { icon: 'cardigan' }],
+          ['home_jacket', 'جاكت بيت', { icon: 'jacket' }],
+          ['home_cardigan', 'كارديجان بيت', { icon: 'cardigan' }],
+          ['sport_jacket', 'جاكت رياضي', { icon: 'jacket' }],
         ]),
       },
       {
         id: 'shoes', name: 'حذاء', role: 'shoes', icon: 'sneaker', sortOrder: 4, archived: false,
         subs: subs([
-          ['sneakers', 'كوتشي'], ['leather_shoes', 'حذاء جلد'], ['sandals', 'صندل'],
-          ['home_slippers', 'شبشب بيت'], ['sport_shoes', 'كوتشي رياضي'],
+          ['sneakers', 'كوتشي', { icon: 'sneakers' }],
+          ['running_shoes', 'كوتشي جري', { icon: 'running_shoes' }],
+          ['leather_shoes', 'حذاء جلد', { icon: 'classic_shoes' }],
+          ['classic_shoes', 'حذاء كلاسيك', { icon: 'classic_shoes' }],
+          ['boots', 'بوت', { icon: 'boots' }],
+          ['sandals', 'صندل', { icon: 'sandals' }],
+          ['slippers', 'شبشب', { icon: 'slippers' }],
+          ['home_slippers', 'شبشب بيت', { icon: 'slippers' }],
+          ['sport_shoes', 'كوتشي رياضي', { icon: 'sneakers' }],
         ]),
       },
       {
         id: 'inner', name: 'داخلي', role: 'inner_top', icon: 'shield-check', sortOrder: 5, archived: false,
         subs: subs([
-          ['undershirt', 'فانلة داخلية', 'inner_top'],
-          ['thermal_top', 'طقم حراري علوي', 'inner_top'],
-          ['boxer', 'بوكسر', 'inner_bottom'],
-          ['slip', 'سليب', 'inner_bottom'],
-          ['thermal_bottom', 'طقم حراري سفلي', 'inner_bottom'],
-          ['socks_short', 'شراب قصير', 'socks'],
-          ['socks_long', 'شراب طويل', 'socks'],
-          ['socks_sport', 'شراب رياضي', 'socks'],
+          ['undershirt', 'فانلة داخلية', { role: 'inner_top', icon: 'undershirt' }],
+          ['boxer', 'بوكسر', { role: 'inner_bottom', icon: 'boxer' }],
+          ['slip', 'سليب', { role: 'inner_bottom', icon: 'brief' }],
+          ['inner_set', 'طقم داخلي', { role: 'inner_top', icon: 'inner_set' }],
+          ['thermal_set', 'طقم حراري', { role: 'inner_top', icon: 'thermal_set' }],
+          ['thermal_top', 'طقم حراري علوي', { role: 'inner_top', icon: 'thermal_set' }],
+          ['thermal_bottom', 'طقم حراري سفلي', { role: 'inner_bottom', icon: 'thermal_set' }],
+          ['socks', 'شراب', { role: 'socks', icon: 'socks' }],
+          ['socks_short', 'شراب قصير', { role: 'socks', icon: 'socks' }],
+          ['socks_long', 'شراب طويل', { role: 'socks', icon: 'socks' }],
+          ['socks_sport', 'شراب رياضي', { role: 'socks', icon: 'socks' }],
         ]),
       },
       {
         id: 'accessory', name: 'إكسسوار', role: 'accessory', icon: 'watch', sortOrder: 6, archived: false,
         subs: subs([
-          ['watch', 'ساعة'], ['glasses', 'نظارة'], ['cap', 'كاب'],
-          ['belt', 'حزام'], ['backpack', 'شنطة ظهر'],
+          ['cap', 'كاب', { icon: 'cap' }],
+          ['beanie', 'آيس كاب', { icon: 'beanie' }],
+          ['scarf', 'شال / كوفية', { icon: 'scarf' }],
+          ['gloves', 'جوانتي', { icon: 'gloves' }],
+          ['belt', 'حزام', { icon: 'belt' }],
+          ['tie', 'كرافتة', { icon: 'tie' }],
+          ['watch', 'ساعة', { icon: 'watch' }],
+          ['glasses', 'نظارة', { icon: 'glasses' }],
+          ['sunglasses', 'نظارة شمس', { icon: 'sunglasses' }],
+          ['backpack', 'شنطة ظهر', { icon: 'backpack' }],
+          ['handbag', 'شنطة يد', { icon: 'handbag' }],
+          ['wallet', 'محفظة', { icon: 'wallet' }],
+          ['perfume', 'عطر', { icon: 'perfume' }],
         ]),
       },
     ],
@@ -343,6 +400,36 @@ export function validateDefinition(section, def, all) {
       break;
   }
   return null;
+}
+
+// ترحيل تصنيف الملابس (v2): يضيف الفئات الفرعية الجديدة الغائبة فقط إلى
+// فئات موجودة بمعرفها، ولا يمس إعادة تسمية/أرشفة/فرعيات المستخدم. يُستدعى
+// مرة واحدة من repo بعلم إصدار محفوظ، فحذف المستخدم لاحقًا لا يُبعث من جديد.
+export function mergeGarmentTaxonomy(defs) {
+  const current = normalizeDefinitions(defs);
+  const defaults = defaultDefinitions();
+  let added = 0;
+  for (const defCat of defaults.categories) {
+    const cat = current.categories.find((c) => c.id === defCat.id);
+    if (!cat) continue;
+    cat.subs = Array.isArray(cat.subs) ? cat.subs : [];
+    const haveIds = new Set(cat.subs.map((x) => x.id));
+    const haveNames = new Set(cat.subs.map((x) => normalizeArabic(x.name)));
+    for (const sub of defCat.subs) {
+      if (haveIds.has(sub.id) || haveNames.has(normalizeArabic(sub.name))) {
+        // فرعية قائمة بلا أيقونة: اربطها بأيقونتها الافتراضية دون مساس بالاسم.
+        const existing = cat.subs.find((x) => x.id === sub.id)
+          || cat.subs.find((x) => normalizeArabic(x.name) === normalizeArabic(sub.name));
+        if (existing && !existing.icon && sub.icon) existing.icon = sub.icon;
+        continue;
+      }
+      cat.subs.push({ ...clone(sub), sortOrder: cat.subs.length });
+      haveIds.add(sub.id);
+      haveNames.add(normalizeArabic(sub.name));
+      added += 1;
+    }
+  }
+  return { defs: current, added };
 }
 
 // استعادة بذور قسم واحد فقط؛ بقية الأقسام والقطع لا تُمس (DATA-79).

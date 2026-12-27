@@ -287,13 +287,28 @@
   background: color-mix(in srgb, var(--garment) 14%, var(--surface));
   overflow: hidden; }
 .garment-art svg { width: 94%; height: auto; overflow: visible; }
-.garment-art .g-body path { fill: var(--garment); stroke: var(--ink);
+.garment-art .g-body :is(path, circle, rect, ellipse) { fill: var(--garment); stroke: var(--ink);
   stroke-opacity: .68; stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; }
 .garment-art .g-body .g-line { fill: none; stroke-opacity: .45; stroke-width: 2.2; }
 .garment-art .g-body .g-stitch { fill: none; stroke: var(--accent);
   stroke-opacity: .9; stroke-width: 2.2; stroke-dasharray: 4 4; }
 .garment-art .g-body .g-sole { fill: var(--surface); }
 .garment-art .g-body .g-dot { fill: var(--accent-bright); stroke: var(--ink); stroke-opacity: .5; }
+.garment-art .g-body .g-shade { fill: var(--ink); fill-opacity: .16; }
+.garment-art .g-body .g-hi { fill: #fff; fill-opacity: .38; stroke-opacity: .3; }
+.garment-art .g-body .g-ink { fill: var(--ink); fill-opacity: .88; }
+.garment-art .g-body .g-lace { fill: none; stroke: #fff; stroke-opacity: .9; stroke-width: 3.2; }
+/* Icon picker sheet: searchable grouped grid, preview in the item color. */
+.icon-picker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.icon-choice { display: grid; gap: 6px; justify-items: center; padding: 8px 4px;
+  background: none; border: 2px solid transparent; border-radius: var(--radius-field);
+  font: inherit; color: inherit; cursor: pointer; min-height: 48px; }
+.icon-choice .garment-art { aspect-ratio: 1; pointer-events: none; }
+.icon-choice .icon-choice-label { font-size: var(--text-small); font-weight: 600;
+  line-height: 1.35; text-align: center; }
+.icon-choice[aria-pressed="true"] { border-color: var(--primary);
+  background: var(--primary-soft); outline: 1.5px dashed var(--accent-bright); outline-offset: -6px; }
+@media (max-width: 360px) { .icon-picker-grid { grid-template-columns: repeat(3, 1fr); } }
 .garment-dot { position: absolute; bottom: 8px; inset-inline-start: 8px;
   width: 16px; height: 16px; border-radius: var(--radius-pill);
   border: 2px solid var(--surface); outline: 1.5px solid var(--border-strong); }

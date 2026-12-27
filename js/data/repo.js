@@ -4,6 +4,7 @@
 import { tx, getAll, getOne, putOne, deleteOne, getAllKeys, uid, STORES } from './db.js';
 import {
   defaultDefinitions, normalizeDefinitions, normalizeWeights, DEFAULT_WEIGHTS,
+  mergeGarmentTaxonomy,
 } from '../domain/definitions.js';
 import { roleFor } from '../domain/rules.js';
 
@@ -60,6 +61,16 @@ export async function loadAll(now = Date.now()) {
   if (!stored.definitions) {
     await putOne('settings', { key: 'definitions', value: settings.definitions });
   }
+  // ترحيل تصنيف الملابس مرة واحدة: فرعيات جديدة (هايكول، شروال...) تُضاف
+  // للنسخ المثبتة دون مساس ببيانات القطع أو تعديلات المستخدم، وبعلم إصدار
+  // محفوظ حتى لا يُبعث ما يحذفه المستخدم لاحقًا.
+  if (stored.garmentTaxonomyV !== 2) {
+    const merged = mergeGarmentTaxonomy(settings.definitions);
+    settings.definitions = merged.defs;
+    settings.garmentTaxonomyV = 2;
+    await putOne('settings', { key: 'definitions', value: settings.definitions });
+    await putOne('settings', { key: 'garmentTaxonomyV', value: 2 });
+  }
 
   // غسيل انتهى وقته يرجع نظيفًا في معاملة واحدة.
   const returned = items.filter((it) => it.status === 'washing'
@@ -108,6 +119,7 @@ export function newItem(fields = {}, defs) {
     price: Number.isFinite(fields.price) ? fields.price : null,
     purchasedAt: fields.purchasedAt || null,
     photoId: fields.photoId || null,
+    iconId: fields.iconId || null, // اختيار أيقونة صريح؛ null = الافتراضي حسب النوع
     role: fields.role || roleFor(category, subcategory, defs),
     customValues: fields.customValues && typeof fields.customValues === 'object'
       ? { ...fields.customValues } : {},

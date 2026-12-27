@@ -2,6 +2,11 @@
    Icons: Phosphor regular (MIT, phosphoricons.com), one family, inline
    sprite symbols #i-<name> declared in index.html / assets/icons.svg. */
 import { anim } from './anim.js';
+import {
+  GARMENT_ICON_BY_ID, resolveGarmentIcon, defaultGarmentIcon,
+} from '../domain/garment-icons.js';
+
+export { resolveGarmentIcon, defaultGarmentIcon };
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -94,35 +99,20 @@ export function emptyState({ animId = 'ANIM-10', title = '', body = '', actionLa
 }
 
 
-/* Transparent garment illustration per category, tinted with the item's own
-   color. Used wherever a piece has no photo yet, so cards never degrade to
-   a plain color block with text. No background rect: the drawing floats on
-   a soft tint of the garment color mixed into the surface token. */
-const GARMENT_PATHS = {
-  top: '<path d="M38 30 L20 44 L31 58 L37 52 L37 92 L83 92 L83 52 L89 58 L100 44 L82 30 Q60 42 38 30 Z"/><path class="g-stitch" d="M44 74 H76"/>',
-  bottom: '<path d="M40 18 H80 L84 96 H66 L60 48 L54 96 H36 Z"/><path class="g-line" d="M40 32 H80 M60 32 V46"/><path class="g-stitch" d="M42 86 H52 M68 86 H78"/>',
-  outer: '<path d="M42 18 L24 32 L32 86 L40 82 L40 98 L80 98 L80 82 L88 86 L96 32 L78 18 L66 32 H54 Z"/><path class="g-line" d="M54 18 L60 34 L66 18 M60 34 V98 M40 90 H80"/><path class="g-stitch" d="M45 78 H55 M65 78 H75"/>',
-  shoes: '<path d="M14 72 L15 50 Q15 44 22 44 L34 44 Q48 44 58 32 Q66 22 78 30 Q94 44 108 54 Q118 60 117 72 Z"/><path class="g-sole" d="M12 72 H118 L116 86 Q64 91 14 86 Z"/><path class="g-stitch" d="M20 79 H110"/><path class="g-line" d="M60 40 L72 50 M70 34 L82 44 M80 36 L90 46 M22 54 Q34 50 44 54"/>',
-  one: '<path d="M42 16 Q60 8 78 16 L92 30 L82 44 L78 40 L78 62 L42 62 L42 40 L38 44 L28 30 Z"/><path d="M44 62 H76 L79 98 H65 L60 74 L55 98 H41 Z"/><path class="g-stitch" d="M42 54 H78"/>',
-  inner: '<path d="M40 24 Q60 38 80 24 L88 38 L80 44 L80 62 L40 62 L40 44 L32 38 Z"/><path d="M40 70 H80 L78 96 Q69 86 60 86 Q51 86 42 96 Z"/><path class="g-stitch" d="M46 54 H74 M46 78 H74"/>',
-  inner_top: '<path d="M38 26 Q60 42 82 26 L92 42 L82 50 L82 94 L38 94 L38 50 L28 42 Z"/><path class="g-stitch" d="M46 80 H74"/><path class="g-line" d="M44 34 Q60 46 76 34"/>',
-  inner_bottom: '<path d="M36 30 H84 L86 78 Q73 64 60 64 Q47 64 34 78 Z"/><path class="g-line" d="M36 44 H84"/><path class="g-stitch" d="M42 70 Q60 58 78 70"/>',
-  accessory: '<path d="M28 52 Q32 24 60 24 Q88 24 92 52 L104 52 Q108 52 108 58 Q108 64 100 64 H20 Q12 64 12 58 Q12 52 16 52 Z"/><path class="g-stitch" d="M34 44 Q60 34 86 44"/><circle cx="60" cy="24" r="4" class="g-dot"/>',
-};
-export function garmentArt(item, cls = '') {
-  const cat = item?.categoryId || item?.category || item?.role || 'top';
-  const sub = String(item?.subcategory || '');
-  const key = /undershirt|فانلة/.test(sub) ? 'inner_top'
-    : /boxer|بوكسر|brief/.test(sub) ? 'inner_bottom'
-    : GARMENT_PATHS[cat] ? cat
-    : /shoe|sneaker|كوتشي|حذاء/.test(sub) ? 'shoes'
-    : /jacket|coat|جاكت/.test(sub) ? 'outer'
-    : /pajama|tracksuit|بيجام|ترنج/.test(sub) ? 'one'
-    : /boxer|undershirt|داخلي/.test(sub) ? 'inner' : 'top';
-  const color = /^#[0-9a-f]{3,8}$/i.test(item?.colorHex || '') ? item.colorHex : '#8A8F98';
+/* Transparent garment illustration from the 57-icon library
+   (domain/garment-icons.js), tinted with the item's own color. The user's
+   explicit iconId wins; otherwise the subcategory default. No background
+   rect: the drawing floats on a soft tint of the garment color. */
+export function garmentIconArt(iconId, colorHex, cls = '') {
+  const icon = GARMENT_ICON_BY_ID[iconId] || GARMENT_ICON_BY_ID.tshirt;
+  const color = /^#[0-9a-f]{3,8}$/i.test(colorHex || '') ? colorHex : '#8A8F98';
   return `<span class="garment-art ${esc(cls)}" style="--garment:${esc(color)}" aria-hidden="true">
-    <svg viewBox="0 0 120 110" fill="none" focusable="false"><g class="g-body">${GARMENT_PATHS[key]}</g></svg>
+    <svg viewBox="0 0 120 110" fill="none" focusable="false"><g class="g-body">${icon.svg}</g></svg>
     <span class="garment-dot" style="background:${esc(color)}"></span></span>`;
+}
+
+export function garmentArt(item, cls = '') {
+  return garmentIconArt(resolveGarmentIcon(item), item?.colorHex, cls);
 }
 
 /** Garment-label tile. The caller hydrates img[data-photo] with an object

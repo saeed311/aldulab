@@ -8,6 +8,8 @@ import * as repo from '../data/repo.js';
 import * as photosMod from '../data/photos.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
+import { openIconPicker } from './icon-picker.js';
+import { defaultGarmentIcon, garmentIconLabel } from '../domain/garment-icons.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -120,6 +122,31 @@ export async function render(root, store, nav, params = {}) {
       </p>
       ${item.statusUntil && sid(item) === 'washing'
         ? `<p class="hint">في الغسيل وترجع نظيفة ${new Date(item.statusUntil).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>` : ''}
+
+      <div class="card" style="margin-top:16px">
+        <h3 class="section-title" style="margin-top:0">الصورة والأيقونة</h3>
+        <p class="muted small" style="margin-top:0">${item.photoId
+          ? 'المعروضة دلوقتي صورتك للقطعة. تقدر تغيّرها أو تشيلها وترجع للأيقونة.'
+          : item.iconId
+            ? `الأيقونة المختارة منك: «${esc(garmentIconLabel(item.iconId))}» بلون القطعة.`
+            : `الأيقونة الافتراضية حسب نوعها: «${esc(garmentIconLabel(defaultGarmentIcon(cid(item), item.subcategory)))}». اختار غيرها أو ارفع صورتك.`}</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <label class="btn btn-outline" style="min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center">
+            ${icon('camera')} ${item.photoId ? 'غيّر الصورة' : 'صوّر القطعة'}
+            <input type="file" accept="image/*" capture="environment" id="photo-camera" hidden>
+          </label>
+          <label class="btn btn-outline" style="min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center">
+            ${icon('image-square')} ارفع صورة من عندك
+            <input type="file" accept="image/*" id="photo-gallery" hidden>
+          </label>
+          <button type="button" class="btn btn-outline" data-act="pick-icon" style="min-height:52px">${icon('palette')} اختار أيقونة</button>
+          ${item.photoId
+            ? '<button type="button" class="btn btn-outline" data-act="remove-photo" style="min-height:52px">شيل الصورة وارجع للأيقونة</button>'
+            : item.iconId
+              ? '<button type="button" class="btn btn-outline" data-act="default-icon" style="min-height:52px">الافتراضي حسب النوع</button>'
+              : '<span class="hint" style="display:flex;align-items:center">الأيقونة بتظهر في اليوم والدولاب والأطقم والإحصائيات.</span>'}
+        </div>
+      </div>
 
       <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:14px">
         ${stat('مرات اللبس', wears === 0 ? 'لم تُلبس أبدًا' : wears)}
@@ -236,7 +263,10 @@ export async function render(root, store, nav, params = {}) {
         <div class="field grow"><label>الفئة</label>${sel('category', cats, cid(item))}</div>
       </div>
       <div class="field"><label for="f-sub">الفئة الفرعية</label>
-        <input class="input" id="f-sub" name="subcategory" value="${esc(item.subcategory || '')}" placeholder="تيشيرت، بنطلون جينز، كوتشي..." style="min-height:52px;width:100%"></div>
+        <input class="input" id="f-sub" name="subcategory" value="${esc(item.subcategory || '')}" list="sub-options" placeholder="هايكول، شروال، سويت شيرت..." style="min-height:52px;width:100%">
+        <datalist id="sub-options">${[...new Set((store.settings.definitions?.categories || [])
+          .flatMap((c) => (c.subs || []).filter((x) => !x.archived).map((x) => x.name)))]
+          .map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></div>
       <div class="field"><label for="f-color">اللون الأساسي</label>
         <div class="row" style="gap:12px;align-items:center">
           <input type="color" id="f-color" name="colorHex" value="${esc(item.colorHex || '#888888')}" style="width:64px;height:52px;padding:0;border:0;background:none">
@@ -351,6 +381,30 @@ export async function render(root, store, nav, params = {}) {
     });
   }
 
+  // ----- picture / icon customization -----
+  async function applyVisual(patch, toastMsg) {
+    const before = { ...item };
+    await repo.saveItem({ ...item, ...patch, updatedAt: Date.now() });
+    await rerender();
+    store.toast(toastMsg, {
+      actionLabel: 'تراجع',
+      onAction: async () => { await repo.saveItem(before); await rerender(); },
+    });
+  }
+  async function replacePhoto(file) {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) { store.toast('الصورة دي كبيرة قوي، اختار نسخة أصغر'); return; }
+    try {
+      const res = await photosMod.processPhoto(file);
+      const saved = await repo.savePhoto({
+        blob: res.blob, thumbBlob: res.thumbBlob, width: res.width, height: res.height,
+      });
+      await applyVisual({ photoId: saved.id }, 'اتغيّرت صورة القطعة');
+    } catch { store.toast('الصورة دي ما اتفتحتش، جرّب صورة تانية'); }
+  }
+  root.querySelector('#photo-camera')?.addEventListener('change', (e) => replacePhoto(e.target.files[0]));
+  root.querySelector('#photo-gallery')?.addEventListener('change', (e) => replacePhoto(e.target.files[0]));
+
   // Tap photo to correct color (on-device sampling).
   root.querySelector('#item-photo')?.addEventListener('click', async (e) => {
     if (!photosMod.colorAtPoint) return;
@@ -372,11 +426,28 @@ export async function render(root, store, nav, params = {}) {
     } catch { store.toast('ما قدرناش ناخد اللون من النقطة دي، جرّب نقطة تانية'); }
   });
 
-  root.addEventListener('click', async (e) => {
+  // onclick لا addEventListener: إعادة الرسم والتنقل لا تكدّس معالجات قديمة
+  // ب closures لقطعة سابقة (كانت تفتح منتقي الأيقونات مرات متكررة).
+  root.onclick = async (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const { act, id } = btn.dataset;
-    if (act === 'open') nav.go('item', { id });
+    if (act === 'pick-icon') {
+      openIconPicker(store, {
+        colorHex: item.colorHex,
+        currentIconId: item.iconId || null,
+        defaultIconId: defaultGarmentIcon(cid(item), item.subcategory),
+        onPick: (iconId) => applyVisual(
+          // اختيار أيقونة يعرضها فورًا مكان الصورة؛ التراجع بيرجع الاتنين.
+          { iconId, photoId: iconId ? null : item.photoId },
+          iconId ? `بقت أيقونتها «${garmentIconLabel(iconId)}»` : 'رجعت الأيقونة الافتراضية حسب النوع',
+        ),
+      });
+    } else if (act === 'remove-photo') {
+      applyVisual({ photoId: null }, 'اتشالت الصورة ورجعت الأيقونة');
+    } else if (act === 'default-icon') {
+      applyVisual({ iconId: null }, 'رجعت الأيقونة الافتراضية حسب النوع');
+    } else if (act === 'open') nav.go('item', { id });
     else if (act === 'add') nav.go('add', { mode: 'camera' });
     else if (act === 'build') nav.go('today', { locked: item.id });
     else if (act === 'wear') {
@@ -455,5 +526,5 @@ export async function render(root, store, nav, params = {}) {
         onAction: async () => { if (rec?.id) await repo.deleteWear(rec.id); await rerender(); },
       });
     }
-  });
+  };
 }

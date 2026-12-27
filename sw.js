@@ -1,16 +1,16 @@
 /* «الدولاب» service worker: precache the shell, cache-first same-origin.
    User data and photos live in IndexedDB only, never in HTTP cache.
    Bump VERSION on every release; old caches are deleted on activate. */
-const VERSION = 'aldulab-v7';
+const VERSION = 'aldulab-v8';
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest',
   './css/tokens.css', './css/base.css', './css/components.css', './css/screens.css',
   './js/main.js', './js/router.js',
   './js/ui/common.js', './js/ui/anim.js', './js/ui/today.js',
   './js/ui/wardrobe.js', './js/ui/item.js', './js/ui/add.js', './js/ui/outfits.js',
-  './js/ui/stats.js', './js/ui/settings.js',
+  './js/ui/stats.js', './js/ui/settings.js', './js/ui/icon-picker.js',
   './js/domain/colors.js', './js/domain/definitions.js', './js/domain/rotation.js', './js/domain/rules.js',
-  './js/domain/suggest.js',
+  './js/domain/suggest.js', './js/domain/garment-icons.js',
   './js/data/db.js', './js/data/repo.js', './js/data/photos.js', './js/data/backup.js',
   './assets/icons.svg', './assets/icon.svg', './assets/icon-maskable.svg',
 ];
