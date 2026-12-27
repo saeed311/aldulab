@@ -257,7 +257,7 @@ function distribution(store, active, _kind, title, labelOf) {
   const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const max = rows[0][1];
   return `<h2 class="section-title">${esc(title)}</h2>
-    <div style="display:grid;gap:8px">
+    <div style="display:grid;gap:12px">
     ${rows.map(([label, n]) => `<div>
       <div class="row" style="justify-content:space-between;min-height:48px;align-items:center">
         <span>${esc(label)}</span><strong class="num">${n} قطعة · ${Math.round((n / active.length) * 100)}%</strong>
@@ -304,7 +304,7 @@ function calendarHtml(store) {
       <strong>${MONTHS[month]} ${year}</strong>
       <button class="btn btn-outline" data-cal="1" aria-label="الشهر اللي جاي" style="min-width:48px;min-height:48px" ${S.monthOffset >= 0 ? 'disabled' : ''}>${safe(() => icon('caret-left'), 'التالي')}</button>
     </div>
-    <div class="calendar-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px">
+    <div class="calendar-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:8px">
       ${WEEKDAYS.map((d) => `<span class="muted small" style="text-align:center">${d.slice(0, 3)}</span>`).join('')}
       ${cells.join('')}
     </div>
@@ -318,7 +318,7 @@ function dayDetail(store, ds) {
     ${rows.length ? rows.map((w) => {
       const names = arr(w.itemIds).map((id) => store.items.find((i) => i.id === id)?.name || 'قطعة اتحذفت');
       const outfit = store.outfits.find((o) => o.id === w.outfitId);
-      return `<div class="list-row row" style="align-items:center;gap:8px;min-height:48px">
+      return `<div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
         <span class="grow"><strong>${esc(outfit?.name || wLabel(store, w.world ?? w.worldId))}</strong><br>
         <span class="muted small">${esc(names.join(' + '))}</span></span>
         <button class="btn btn-danger" data-delwear="${esc(w.id)}" style="min-height:48px">احذف السجل</button>
@@ -326,7 +326,7 @@ function dayDetail(store, ds) {
     }).join('') : '<p class="muted">ما فيش لبس مسجل في اليوم ده.</p>'}
     ${store.outfits.length ? `<div class="field">
       <label for="retro-outfit">سجّل طقم محفوظ في اليوم ده</label>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
+      <div class="row" style="gap:12px;flex-wrap:wrap">
         <select class="input grow" id="retro-outfit" style="min-height:48px">
           <option value="">اختار طقم</option>
           ${store.outfits.map((o) => `<option value="${esc(o.id)}" ${S.retroOutfitId === o.id ? 'selected' : ''}>${esc(o.name)} · ${esc(wLabel(store, o.world ?? o.worldId))}</option>`).join('')}

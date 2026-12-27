@@ -140,11 +140,11 @@ export async function render(root, store, nav, params = {}) {
              <p>${state.world === 'all' ? 'الدولاب لسه فاضي.' : 'ما فيش قطع هنا لسه.'}</p>
              <button type="button" class="btn btn-primary" data-act="add" style="min-height:52px">ضيف قطعة</button></div>`;
     } else {
-      grid = `<div class="grid-items stagger" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${list.map(tileHtml).join('')}</div>`;
+      grid = `<div class="grid-items stagger" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">${list.map(tileHtml).join('')}</div>`;
     }
 
     const washBar = (state.status === 'needs_wash' || state.status === 'washing') ? `
-      <div class="row" style="gap:8px;margin:12px 0">
+      <div class="row" style="gap:12px;margin:12px 0">
         ${state.status === 'needs_wash'
           ? `<button type="button" class="btn btn-primary grow" data-act="wash-start" style="min-height:52px" ${state.selected.size ? '' : 'disabled'}>ابدأ الغسيل (${state.selected.size})</button>`
           : `<button type="button" class="btn btn-primary grow" data-act="wash-done" style="min-height:52px" ${state.selected.size ? '' : 'disabled'}>خلص الغسيل (${state.selected.size})</button>`}
@@ -153,7 +153,7 @@ export async function render(root, store, nav, params = {}) {
 
     const bulkBar = state.bulk ? `
       <div class="card" style="position:sticky;bottom:76px;z-index:10">
-        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
           <strong class="grow">محدد ${state.selected.size} قطعة</strong>
           <button type="button" class="btn btn-outline" data-act="bulk-edit" style="min-height:48px" ${state.selected.size ? '' : 'disabled'}>عدّل المحدد</button>
           <button type="button" class="btn btn-outline" data-act="bulk-dup" style="min-height:48px" ${state.selected.size ? '' : 'disabled'}>كرّر</button>
@@ -236,7 +236,7 @@ export async function render(root, store, nav, params = {}) {
           countFor((i) => cid(i) === c.id && (state.world === 'all' || wid(i) === state.world))))].join(''))}
       ${group('الحالة', [chip('status', 'all', 'كل الحالات', state.status),
         ...STATUSES.map((x) => chip('status', x.id, x.label, state.status, countFor((i) => sid(i) === x.id)))].join(''))}
-      <div class="row" style="gap:8px">
+      <div class="row" style="gap:12px">
         <button type="button" class="btn btn-primary grow" data-apply>اعرض <span class="num">${filtered().length}</span> قطعة</button>
         <button type="button" class="btn btn-outline" data-clear>مسح الكل</button>
       </div>`);
@@ -293,7 +293,7 @@ export async function render(root, store, nav, params = {}) {
   function quickActions(item) {
     const sheet = store.openSheet(`
       <h2 class="section-title" style="margin-top:0">${esc(item.name)}</h2>
-      <div style="display:grid;gap:8px">
+      <div style="display:grid;gap:12px">
         <button type="button" class="btn btn-primary" data-q="wear" style="min-height:52px">لبسته النهاردة</button>
         <button type="button" class="btn btn-outline" data-q="needs_wash" style="min-height:52px">يحتاج غسيل</button>
         <button type="button" class="btn btn-outline" data-q="washing" style="min-height:52px">في الغسيل</button>

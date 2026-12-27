@@ -116,7 +116,7 @@ function drawHub(root, store, nav) {
   root.innerHTML = `
     <h1 class="display-title">الإعدادات</h1>
     ${msgHtml()}
-    <div style="display:grid;gap:8px">
+    <div style="display:grid;gap:12px">
       ${rows.map(([key, ic, label, sub]) => `
         <button class="list-row row" data-nav="${key}" style="align-items:center;gap:12px;min-height:48px;width:100%;text-align:start;color:inherit;cursor:pointer"
           aria-label="${esc(label)}: ${esc(sub)}">
@@ -163,14 +163,14 @@ function drawAppearance(root, store, nav) {
     </div>
     <h2 class="section-title">لون التمييز</h2>
     <p class="muted">لون الأزرار الأساسية والعناصر المختارة. أي لون تباينه مع النص الأبيض أقل من 4.5:1 هيترفض عشان الكلام يفضل مقروء.</p>
-    <div class="row" style="flex-wrap:wrap;gap:8px" role="radiogroup" aria-label="ألوان تمييز جاهزة">
+    <div class="row" style="flex-wrap:wrap;gap:12px" role="radiogroup" aria-label="ألوان تمييز جاهزة">
       ${ACCENT_PRESETS.map((hex) => `
         <button data-accent="${hex}" role="radio" aria-checked="${accent.toLowerCase() === hex}" aria-label="لون تمييز ${hex}"
           style="width:48px;height:48px;border-radius:50%;background:${hex};cursor:pointer;border:${accent.toLowerCase() === hex ? '3px solid currentColor' : '1px solid var(--border,#ccc)'}"></button>`).join('')}
     </div>
     <div class="field" style="margin-top:16px">
       <label for="accent-custom">أو اختار لونك بنفسك</label>
-      <div class="row" style="gap:8px;align-items:center">
+      <div class="row" style="gap:12px;align-items:center">
         <input class="input" type="color" id="accent-custom" value="${esc(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#0a6b5e')}" style="width:64px;height:48px;padding:4px">
         <span class="num">${esc(accent)}</span>
         <span class="muted small">التباين مع النص الأبيض: ${contrast(accent, '#ffffff')?.toFixed(2) ?? '—'}:1</span>
@@ -313,7 +313,7 @@ function drawBackup(root, store, nav) {
       <p><strong>آخر نسخة:</strong> ${esc(fmtWhen(store.settings.lastBackupAt))}</p>
       <p class="muted">النسخة ملف واحد فيه قطعك وصورها وأطقمك وسجل لبسها وإعداداتك وتخصيصك، ببصمة تحقق تكشف تلف الملف. البصمة مش تشفير، فاحفظ الملف في مكان أمين.</p>
       <p class="error-text">مسح بيانات المتصفح بيمسح الدولاب كله لو ما عندكش نسخة ملف بره المتصفح.</p>
-      <div class="row" style="flex-wrap:wrap;gap:8px">
+      <div class="row" style="flex-wrap:wrap;gap:12px">
         <button class="btn btn-primary" data-act="export" style="min-height:48px">${safe(() => icon('download-simple'), '')} صدّر نسخة</button>
         <label class="btn btn-outline" for="import-file" style="min-height:48px;display:inline-flex;align-items:center;cursor:pointer">
           ${safe(() => icon('upload-simple'), '')} استورد نسخة</label>
@@ -338,7 +338,7 @@ function drawBackup(root, store, nav) {
         تاريخ النسخة: ${esc(preview.exportedAt ? fmtWhen(Date.parse(preview.exportedAt)) : 'غير مكتوب في الملف')}.</p>
       ${arr(preview.warnings).map((w) => `<p class="hint">${esc(w)}</p>`).join('')}
       <p class="error-text">الاستبدال كامل: بياناتك الحالية هتتشال وييجي مكانها اللي في الملف، من غير دمج. لسه ما اتكتبش أي حاجة.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
+      <div class="row" style="gap:12px;flex-wrap:wrap">
         <button class="btn btn-danger" data-act="import-confirm" style="min-height:48px">استبدل الكل</button>
         <button class="btn btn-outline" data-act="import-cancel" style="min-height:48px">إلغاء</button>
       </div>
@@ -523,7 +523,7 @@ function drawRules(root, store, nav) {
   const rules = [...arr(store.rules)].sort((a, b) => (a.priority ?? 3) - (b.priority ?? 3) || (a.createdAt || 0) - (b.createdAt || 0));
   const worlds = defList(store, 'worlds').filter((w) => !w.archived);
   const sideField = (prefix, kind, value) => `
-    <div class="row" style="gap:8px;flex-wrap:wrap">
+    <div class="row" style="gap:12px;flex-wrap:wrap">
       <select class="input" data-rule="${prefix}Kind" aria-label="نوع الطرف" style="min-height:48px" ${d.kind !== 'forbidden' ? 'disabled' : ''}>
         ${[['color', 'لون'], ['item', 'قطعة']].map(([v, l]) =>
           `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -568,7 +568,7 @@ function drawRules(root, store, nav) {
         <span class="grow">مفعّلة</span>
         <button class="switch" data-act="rule-enabled" role="switch" aria-checked="${d.enabled}" aria-label="القاعدة مفعّلة" style="min-width:48px;min-height:48px">${d.enabled ? 'مفعّلة' : 'موقوفة'}</button>
       </div>
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:8px">
         <button class="btn btn-primary" data-act="rule-save" style="min-height:48px">${d.id ? 'احفظ التعديل' : 'ضيف القاعدة'}</button>
         ${d.id ? '<button class="btn btn-outline" data-act="rule-cancel" style="min-height:48px">إلغاء التعديل</button>' : ''}
       </div>
@@ -580,7 +580,7 @@ function drawRules(root, store, nav) {
       return `<div class="card label-card" style="${enabled ? '' : 'opacity:.65'}">
         <p style="margin:0"><strong>${esc(ruleSentence(store, r))}</strong></p>
         <p class="muted small">أولوية ${esc(r.priority ?? 3)}${scopeWorlds.length ? ` · في ${scopeWorlds.map((w) => esc(defName(store, 'worlds', w))).join('، ')} بس` : ' · في كل العوالم'}${enabled ? '' : ' · موقوفة'}</p>
-        <div class="row" style="gap:8px;flex-wrap:wrap">
+        <div class="row" style="gap:12px;flex-wrap:wrap">
           <button class="switch" data-rule-toggle="${esc(r.id)}" role="switch" aria-checked="${enabled}" aria-label="تفعيل القاعدة" style="min-width:48px;min-height:48px">${enabled ? 'مفعّلة' : 'موقوفة'}</button>
           <button class="btn btn-outline" data-rule-up="${esc(r.id)}" aria-label="ارفع أولوية القاعدة" style="min-width:48px;min-height:48px">${safe(() => icon('caret-up'), 'أعلى')}</button>
           <button class="btn btn-outline" data-rule-down="${esc(r.id)}" aria-label="انزل بأولوية القاعدة" style="min-width:48px;min-height:48px">${safe(() => icon('caret-down'), 'أقل')}</button>
@@ -764,9 +764,9 @@ function drawFlex(root, store, nav) {
       <h1 class="display-title">خصّص الدولاب</h1>
       ${msgHtml()}
       <p class="muted">كل تصنيف هنا بتاعك: ضيف وعدّل وسمّي وأرشف ورتّب. إعادة التسمية بتنعكس في كل مكان فورًا، وحذف المستخدم بيعدّ أثره الأول وينقل قطعه لبديل تختاره، فما فيش قطعة بتضيع.</p>
-      <div style="display:grid;gap:8px">
+      <div style="display:grid;gap:12px">
         ${SECTIONS.map(([key, label]) => `
-          <div class="list-row row" style="align-items:center;gap:8px;min-height:48px">
+          <div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
             <button class="row grow" data-flex="${key}" style="align-items:center;gap:12px;min-height:48px;background:none;border:0;color:inherit;cursor:pointer;text-align:start"
               aria-label="افتح قسم ${esc(label)}">
               <span class="grow"><strong>${esc(label)}</strong><br>
@@ -775,13 +775,13 @@ function drawFlex(root, store, nav) {
             </button>
             <button class="btn btn-outline" data-restore="${key}" style="min-height:48px">استعادة الافتراضي</button>
           </div>`).join('')}
-        <div class="list-row row" style="align-items:center;gap:8px;min-height:48px">
+        <div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
           <button class="row grow" data-nav="rules" style="align-items:center;min-height:48px;background:none;border:0;color:inherit;cursor:pointer;text-align:start">
             <span class="grow"><strong>قواعدي</strong><br><span class="muted small num">${arr(store.rules).length} قاعدة</span></span>
             <span aria-hidden="true">${safe(() => icon('caret-left'), '')}</span>
           </button>
         </div>
-        <div class="list-row row" style="align-items:center;gap:8px;min-height:48px">
+        <div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
           <button class="row grow" data-nav="weights" style="align-items:center;min-height:48px;background:none;border:0;color:inherit;cursor:pointer;text-align:start">
             <span class="grow"><strong>أوزان الاقتراح</strong><br><span class="muted small">معاينة حية قبل الحفظ</span></span>
             <span aria-hidden="true">${safe(() => icon('caret-left'), '')}</span>
@@ -830,20 +830,20 @@ function drawFlexSection(root, store, nav) {
     ${msgHtml()}
     ${section === 'formalityLabels' ? '<p class="hint">ترتيب الدرجات برقمها، وتقدر تضيف درجة جديدة فوق الخمسة لو محتاجها.</p>' : ''}
     ${S.editing && S.editing.section === section ? editorHtml(store, section) : `
-    <div class="row" style="gap:8px;flex-wrap:wrap">
+    <div class="row" style="gap:12px;flex-wrap:wrap">
       <button class="btn btn-primary" data-act="add" style="min-height:48px">${safe(() => icon('plus'), '')} ضيف</button>
       <button class="btn btn-outline" data-act="restore" style="min-height:48px">استعادة الافتراضي للقسم ده</button>
     </div>
     ${section === 'templates' && store.outfits.length ? `<div class="field" style="margin-top:12px">
       <label for="tpl-from-outfit">اعمل قالب من طقم محفوظ</label>
-      <div class="row" style="gap:8px;flex-wrap:wrap">
+      <div class="row" style="gap:12px;flex-wrap:wrap">
         <select class="input grow" id="tpl-from-outfit" style="min-height:48px">
           <option value="">اختار طقم…</option>
           ${store.outfits.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}
         </select>
         <button class="btn btn-outline" data-act="tpl-save" style="min-height:48px">احفظه كقالب</button>
       </div></div>` : ''}
-    <div style="display:grid;gap:8px;margin-top:12px">
+    <div style="display:grid;gap:12px;margin-top:12px">
       ${entries.length ? entries.map((e, idx) => entryRow(store, section, e, idx, entries.length)).join('')
         : `<div class="empty-state"><p class="section-title">لسه ما فيش عناصر في ${esc(label)}</p>
            <p class="muted">دوس «ضيف» واعمل أول عنصر على ذوقك.</p></div>`}
@@ -862,7 +862,7 @@ function entryRow(store, section, e, idx, total) {
       <span class="grow"><strong>${esc(e.name)}</strong>${e.archived ? ' <span class="badge">مؤرشف</span>' : ''}<br>
       <span class="muted small">${esc(entrySub(store, section, e))}${impact.total ? ` · مستخدم في ${impact.total} موضع` : ''}</span></span>
     </div>
-    <div class="row" style="gap:8px;flex-wrap:wrap">
+    <div class="row" style="gap:12px;flex-wrap:wrap">
       ${section !== 'formalityLabels' ? `
       <button class="btn btn-outline" data-move="-1" data-id="${esc(e.id)}" ${idx === 0 ? 'disabled' : ''} aria-label="حرّك ${esc(e.name)} لفوق" style="min-width:48px;min-height:48px">${safe(() => icon('caret-up'), 'فوق')}</button>
       <button class="btn btn-outline" data-move="1" data-id="${esc(e.id)}" ${idx === total - 1 ? 'disabled' : ''} aria-label="حرّك ${esc(e.name)} لتحت" style="min-width:48px;min-height:48px">${safe(() => icon('caret-down'), 'تحت')}</button>` : ''}
@@ -912,8 +912,8 @@ function editorHtml(store, section) {
     extra = field('دور التركيب', select('role', d.role, Object.entries(ROLE_LABEL)),
       'الدور ثابت في المحرك، تغيير الاسم ما بيكسرش تركيب الأطقم.')
       + `<h3 class="section-title">الفئات الفرعية</h3>
-      <div style="display:grid;gap:8px">
-      ${arr(d.subs).map((s, i) => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+      <div style="display:grid;gap:12px">
+      ${arr(d.subs).map((s, i) => `<div class="row" style="gap:12px;align-items:center;flex-wrap:wrap">
           <input class="input grow" data-sub-name="${i}" value="${esc(s.name)}" aria-label="اسم فئة فرعية" style="min-height:48px">
           <select class="input" data-sub-role="${i}" aria-label="دور الفئة الفرعية" style="min-height:48px">
             <option value="">نفس دور الفئة</option>
@@ -925,12 +925,12 @@ function editorHtml(store, section) {
           <button class="btn btn-danger" data-sub-delete="${i}" style="min-height:48px">احذفها</button>
         </div>`).join('')}
       </div>
-      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+      <div class="row" style="gap:12px;margin-top:8px;flex-wrap:wrap">
         <input class="input grow" id="new-sub" placeholder="اسم فئة فرعية جديدة" aria-label="اسم فئة فرعية جديدة" style="min-height:48px">
         <button class="btn btn-outline" data-act="sub-add" style="min-height:48px">ضيف فرعية</button>
       </div>`;
   } else if (section === 'colors') {
-    extra = field('درجة اللون', `<div class="row" style="gap:8px;align-items:center">
+    extra = field('درجة اللون', `<div class="row" style="gap:12px;align-items:center">
         <input class="input" type="color" data-draft="hex" value="${esc(/^#[0-9a-f]{6}$/i.test(d.hex || '') ? d.hex : '#808080')}" style="width:64px;height:48px;padding:4px">
         <span class="num">${esc(d.hex || '')}</span></div>`)
       + field('عائلة اللون', text('family', d.family))
@@ -969,12 +969,12 @@ function editorHtml(store, section) {
     <h2 class="section-title">${isNew ? 'عنصر جديد' : 'عدّل العنصر'} في ${esc(SECTION_LABEL[section])}</h2>
     ${field('الاسم', text('name', d.name, 'maxlength="40"'))}
     ${section !== 'formalityLabels' && section !== 'colors' ? field('الأيقونة', `
-      <div class="row" style="flex-wrap:wrap;gap:8px" role="radiogroup" aria-label="اختيار أيقونة">
+      <div class="row" style="flex-wrap:wrap;gap:12px" role="radiogroup" aria-label="اختيار أيقونة">
         ${ICON_CHOICES.map((ic) => `<button class="btn ${d.icon === ic ? 'btn-primary' : 'btn-outline'}" data-draft-icon="${ic}"
           role="radio" aria-checked="${d.icon === ic}" aria-label="أيقونة ${esc(ic)}" style="min-width:48px;min-height:48px">${safe(() => icon(ic), ic)}</button>`).join('')}
       </div>`) : ''}
     ${extra}
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+    <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:12px">
       <button class="btn btn-primary" data-act="editor-save" style="min-height:48px">احفظ</button>
       <button class="btn btn-outline" data-act="editor-cancel" style="min-height:48px">إلغاء</button>
     </div>
@@ -1197,7 +1197,7 @@ async function deleteDefinitionFlow(root, store, nav, section, entry) {
         <select class="input" id="move-to" style="min-height:48px">
           ${alternatives.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}
         </select></div>`}
-    <div style="display:grid;gap:8px;margin-top:12px">
+    <div style="display:grid;gap:12px;margin-top:12px">
       ${section !== 'customFields' && alternatives.length ? '<button class="btn btn-danger" data-act="move-delete" style="min-height:48px">انقل واحذف نهائيًا</button>' : ''}
       ${section === 'customFields' ? '<button class="btn btn-danger" data-act="move-delete" style="min-height:48px">احذف الحقل وقيمه</button>' : ''}
       ${section !== 'formalityLabels' ? `<button class="btn btn-primary" data-act="archive-instead" style="min-height:48px">${section === 'customFields' ? 'عطّله بدل الحذف' : 'أرشفه بدل الحذف'}</button>` : ''}
@@ -1402,7 +1402,7 @@ function drawWeights(root, store, nav) {
       </div>`).join('')}
     <h2 class="section-title">معاينة حية: أطقم النهاردة بالأوزان دي</h2>
     <div id="weights-preview" aria-live="polite">${previewHtml(store, draft)}</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:16px">
+    <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:16px">
       <button class="btn btn-primary" data-act="weights-save" style="min-height:48px">احفظ الأوزان</button>
       <button class="btn btn-outline" data-act="weights-cancel" style="min-height:48px">إلغاء</button>
       <button class="btn btn-outline" data-act="weights-restore" style="min-height:48px">استعادة الافتراضي</button>

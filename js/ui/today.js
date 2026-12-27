@@ -176,12 +176,12 @@ export async function render(root, store, nav, params = {}) {
           ${score != null ? `<p class="num" style="margin-top:12px">درجة الاقتراح: <strong>${score.toFixed(1)}</strong> من 100</p>` : ''}
           ${reasons.map((r) => `<p class="muted">${esc(r)}</p>`).join('')}
           ${main.incomplete || result.missing.length ? '' : ''}
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:12px">
             <button type="button" class="btn btn-primary grow" data-act="wear" data-key="${esc(key)}" style="min-height:52px" ${worn ? 'disabled' : ''}>
               ${worn ? 'اتلبس النهاردة ✓' : 'لبسته النهاردة'}</button>
             <button type="button" class="btn btn-outline grow" data-act="another" data-key="${esc(key)}" style="min-height:52px">${icon('shuffle')} طقم تاني</button>
           </div>
-          <div class="row" style="gap:8px;align-items:center;margin-top:8px">
+          <div class="row" style="gap:12px;align-items:center;margin-top:8px">
             <span class="small muted">الطقم ده عجبك؟</span>
             <button type="button" class="btn btn-outline" data-act="fb" data-v="عجبني" data-key="${esc(key)}" aria-pressed="${fb === 'عجبني'}" aria-label="عجبني" style="min-width:48px;min-height:48px;${fb === 'عجبني' ? 'outline:2px solid var(--primary,#0a6b5e)' : ''}">عجبني</button>
             <button type="button" class="btn btn-outline" data-act="fb" data-v="ما عجبنيش" data-key="${esc(key)}" aria-pressed="${fb === 'ما عجبنيش'}" aria-label="ما عجبنيش" style="min-width:48px;min-height:48px;${fb === 'ما عجبنيش' ? 'outline:2px solid var(--primary,#0a6b5e)' : ''}">ما عجبنيش</button>
@@ -210,7 +210,7 @@ export async function render(root, store, nav, params = {}) {
         const label = ROLE_LABEL[role] || m.label || role;
         body += `<div class="card" role="note" style="border-style:dashed">
           <p><strong>ناقص ${esc(label)}</strong>${m.reason ? `: ${esc(m.reason)}` : ' عشان الطقم يكمل.'}</p>
-          <div class="row" style="gap:8px;flex-wrap:wrap">
+          <div class="row" style="gap:12px;flex-wrap:wrap">
             <button type="button" class="btn btn-outline" data-act="show-role" data-role="${esc(role)}" style="min-height:48px">اعرض القطع</button>
             <button type="button" class="btn btn-outline" data-act="add" style="min-height:48px">ضيف قطعة</button>
           </div></div>`;
@@ -231,11 +231,11 @@ export async function render(root, store, nav, params = {}) {
     root.innerHTML = `
       <p class="muted small" style="margin:4px 0 8px">${esc(dateLabel)}</p>
       ${chips(worlds, state.world, 'world')}
-      <div class="row" style="gap:8px;align-items:center;margin-top:2px">
+      <div class="row" style="gap:12px;align-items:center;margin-top:2px">
         <span class="small muted" style="flex:0 0 auto;font-weight:700">الجو</span>
         <div class="grow" style="min-width:0">${chips(WEATHERS, state.weather, 'weather')}</div>
       </div>
-      <div class="row" style="gap:8px;align-items:center">
+      <div class="row" style="gap:12px;align-items:center">
         <span class="small muted" style="flex:0 0 auto;font-weight:700">المناسبة</span>
         <div class="grow" style="min-width:0">${chips(defs.occasions, state.occasion, 'occasion')}</div>
       </div>
@@ -278,7 +278,7 @@ export async function render(root, store, nav, params = {}) {
     const sheet = store.openSheet(`
       <h2 class="section-title" style="margin-top:0">يبقى نظيف ولا يحتاج غسيل؟</h2>
       <p class="muted">اختار القطع اللي هتحتاج غسيل بعد لبس النهاردة، أو اقفل الورقة وسيبها نظيفة.</p>
-      <div style="display:grid;gap:8px">
+      <div style="display:grid;gap:12px">
         ${cur.pieces.map((p) => `<button type="button" class="btn btn-outline" data-wash="${esc(p.item.id)}" aria-pressed="false" style="min-height:52px;text-align:start">${esc(p.item.name)} — نظيفة</button>`).join('')}
       </div>
       <button type="button" class="btn btn-primary" data-done style="min-height:52px;width:100%;margin-top:12px">تمام</button>`);

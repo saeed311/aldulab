@@ -193,10 +193,10 @@ function outfitCard(store, o, st) {
       ${unavailable.length ? `<span class="badge">${unavailable.some((i) => itemStatus(i) === 'washing') ? 'قطعة منه في الغسيل' : 'قطعة منه غير متاحة'}</span>` : ''}
       ${missing ? `<span class="badge">ناقص ${missing} قطعة اتحذفت</span>` : ''}
     </button>
-    <div class="piece-row" style="display:flex;gap:8px;overflow-x:auto;padding-block:8px">
+    <div class="piece-row" style="display:flex;gap:12px;overflow-x:auto;padding-block:8px">
       ${items.map((i) => `<span style="flex:0 0 72px">${tile(i)}<span class="small" style="display:block;text-align:center">${esc(i.name)}</span></span>`).join('')}
     </div>
-    <div class="row" style="flex-wrap:wrap;gap:8px">
+    <div class="row" style="flex-wrap:wrap;gap:12px">
       <button class="btn btn-primary" data-act="wear" data-id="${esc(o.id)}" style="min-height:48px">لبسته النهاردة</button>
       <button class="btn btn-outline" data-act="duplicate" data-id="${esc(o.id)}" style="min-height:48px">انسخ وعدّل</button>
       <button class="btn btn-outline" data-act="template" data-id="${esc(o.id)}" style="min-height:48px">احفظه كقالب</button>
@@ -234,7 +234,7 @@ function renderDetail(root, store, nav) {
     <button class="btn btn-outline" data-act="back" style="min-height:48px">${safe(() => icon('caret-right'), '')} رجوع للأطقم</button>
     <h1 class="display-title">${esc(o.name)}</h1>
     <p class="muted">${esc(wLabel(store, o.world ?? o.worldId))} · اتلبس ${st.count} ${st.count === 1 ? 'مرة' : 'مرات'} · آخر لبس: ${esc(fmtDate(st.last))}</p>
-    <div style="display:grid;gap:8px">
+    <div style="display:grid;gap:12px">
       ${slots.map((s) => {
         const i = store.items.find((x) => x.id === s.itemId);
         return `<div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
@@ -245,7 +245,7 @@ function renderDetail(root, store, nav) {
         </div>`;
       }).join('')}
     </div>
-    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:16px">
+    <div class="row" style="flex-wrap:wrap;gap:12px;margin-top:16px">
       <button class="btn btn-primary" data-act="wear" style="min-height:48px">لبسته النهاردة</button>
       <button class="btn btn-outline" data-act="duplicate" style="min-height:48px">انسخ وعدّل</button>
       <button class="btn btn-outline" data-act="template" style="min-height:48px">احفظه كقالب</button>
@@ -481,7 +481,7 @@ function renderBuilder(root, store, nav) {
       <label for="outfit-name">اسم الطقم</label>
       <input class="input" id="outfit-name" value="${esc(suggestedName)}" maxlength="60" style="min-height:48px">
     </div>
-    <div class="row" style="flex-wrap:wrap;gap:8px">
+    <div class="row" style="flex-wrap:wrap;gap:12px">
       <button class="btn btn-primary" data-act="save" style="min-height:48px">احفظ الطقم</button>
       <button class="btn btn-outline" data-act="wear" style="min-height:48px">لبسته النهاردة</button>
       <button class="btn btn-outline" data-act="shuffle" style="min-height:48px">${safe(() => icon('shuffle'), '')} ولّد حول المقفل</button>
@@ -517,9 +517,9 @@ function roleRow(store, role) {
     </section>`;
   }
   return `<section class="card" aria-label="${esc(roleLabel(store, role))}">
-    <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:12px">
       <h2 class="section-title">${esc(roleLabel(store, role))}${required ? ' (مطلوب)' : ' (اختياري)'}</h2>
-      <div class="row" style="gap:8px">
+      <div class="row" style="gap:12px">
         <button class="btn btn-outline" data-step="-1" data-role="${esc(role)}" aria-label="القطعة السابقة في ${esc(roleLabel(store, role))}" style="min-width:48px;min-height:48px">${safe(() => icon('caret-right'), 'السابق')}</button>
         <button class="btn btn-outline" data-step="1" data-role="${esc(role)}" aria-label="القطعة التالية في ${esc(roleLabel(store, role))}" style="min-width:48px;min-height:48px">${safe(() => icon('caret-left'), 'التالي')}</button>
         <button class="btn ${locked ? 'btn-primary' : 'btn-outline'}" data-lock="${esc(role)}" aria-pressed="${locked}" style="min-height:48px">

@@ -121,7 +121,7 @@ export async function render(root, store, nav, params = {}) {
       ${item.statusUntil && sid(item) === 'washing'
         ? `<p class="hint">في الغسيل وترجع نظيفة ${new Date(item.statusUntil).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>` : ''}
 
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:14px">
+      <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:14px">
         ${stat('مرات اللبس', wears === 0 ? 'لم تُلبس أبدًا' : wears)}
         ${stat('آخر لبس', last ? (days === 0 ? 'النهاردة' : days === 1 ? 'إمبارح' : `من ${days} يوم`) : '—')}
         ${stat('تكلفة اللبسة', costPerWear != null ? `${costPerWear.toFixed(0)} ج` : '—')}
@@ -130,7 +130,7 @@ export async function render(root, store, nav, params = {}) {
 
       ${archived
         ? `<button type="button" class="btn btn-primary" data-act="unarchive" style="min-height:52px;width:100%;margin-top:14px">رجّعها للدولاب</button>`
-        : `<div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
+        : `<div class="row" style="gap:12px;margin-top:14px;flex-wrap:wrap">
              <button type="button" class="btn btn-primary grow" data-act="wear" style="min-height:52px">لبسته النهاردة</button>
              <button type="button" class="btn btn-outline grow" data-act="build" style="min-height:52px">ابنِ طقمًا حولها</button>
            </div>`}
@@ -148,7 +148,7 @@ export async function render(root, store, nav, params = {}) {
            <button type="button" class="btn btn-outline" data-act="add" style="min-height:48px">ضيف قطعة</button>`}
 
       <h3 class="section-title">الحالة</h3>
-      <div class="chip-row" style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="chip-row" style="display:flex;gap:12px;flex-wrap:wrap">
         ${STATUS_ACTIONS.map((s) => `<button type="button" class="chip" data-act="status" data-id="${s.id}"
           aria-pressed="${sid(item) === s.id}" style="min-height:48px;${sid(item) === s.id ? 'background:var(--primary,#0a6b5e);color:var(--on-primary,#fff)' : ''}">${s.label}</button>`).join('')}
       </div>
@@ -162,20 +162,20 @@ export async function render(root, store, nav, params = {}) {
 
       <h3 class="section-title">سجل اللبس</h3>
       ${history.length
-        ? history.map((w) => `<div class="list-row row" style="align-items:center;gap:8px;min-height:56px">
+        ? history.map((w) => `<div class="list-row row" style="align-items:center;gap:12px;min-height:56px">
             <span class="grow">${esc(fmtDate(w.date))} · ${esc(worldLabel(w.worldId || w.world))}</span>
             <button type="button" class="btn btn-outline small" data-act="del-wear" data-id="${esc(w.id)}" style="min-height:48px">احذف السجل</button>
           </div>`).join('')
         : '<p class="muted">لسه ما سجلتش لبس للقطعة دي.</p>'}
       <div class="field" style="margin-top:12px">
         <label for="backdate">سجّل لبس بتاريخ فات</label>
-        <div class="row" style="gap:8px">
+        <div class="row" style="gap:12px">
           <input class="input grow" id="backdate" type="date" max="${store.today}" style="min-height:52px">
           <button type="button" class="btn btn-outline" data-act="backdate" style="min-height:52px">سجّل</button>
         </div>
       </div>
 
-      <div style="margin-top:28px;display:grid;gap:8px">
+      <div style="margin-top:28px;display:grid;gap:12px">
         <button type="button" class="btn btn-outline" data-act="duplicate" style="min-height:52px">اعمل نسخة مطابقة منها</button>
         ${archived ? '' : '<button type="button" class="btn btn-outline" data-act="archive" style="min-height:52px">أرشفها (تختفي من الاقتراحات ويبقى سجلها)</button>'}
         <button type="button" class="btn btn-outline" data-act="delete" style="min-height:52px;color:var(--danger,#b3261e)">احذف نهائيًا</button>
@@ -204,7 +204,7 @@ export async function render(root, store, nav, params = {}) {
       <div class="anim-wrap" style="text-align:center">${anim('ANIM-08')}</div>
       <h2 class="section-title">حط «${esc(item.name)}» في الغسيل</h2>
       <p class="muted">اختار هترجع نظيفة إمتى، أو سيبها وارجعها بنفسك لما تخلص.</p>
-      <div style="display:grid;gap:8px">
+      <div style="display:grid;gap:12px">
         <button type="button" class="btn btn-outline" data-h="2" style="min-height:52px">بعد ساعتين</button>
         <button type="button" class="btn btn-outline" data-h="4" style="min-height:52px">بعد 4 ساعات</button>
         <button type="button" class="btn btn-outline" data-h="tomorrow" style="min-height:52px">بكرة الصبح</button>
@@ -238,7 +238,7 @@ export async function render(root, store, nav, params = {}) {
       <div class="field"><label for="f-sub">الفئة الفرعية</label>
         <input class="input" id="f-sub" name="subcategory" value="${esc(item.subcategory || '')}" placeholder="تيشيرت، بنطلون جينز، كوتشي..." style="min-height:52px;width:100%"></div>
       <div class="field"><label for="f-color">اللون الأساسي</label>
-        <div class="row" style="gap:8px;align-items:center">
+        <div class="row" style="gap:12px;align-items:center">
           <input type="color" id="f-color" name="colorHex" value="${esc(item.colorHex || '#888888')}" style="width:64px;height:52px;padding:0;border:0;background:none">
           <input class="input grow" name="colorName" value="${esc(item.colorName || '')}" placeholder="اسم اللون بالعربي" style="min-height:52px">
         </div>
@@ -247,7 +247,7 @@ export async function render(root, store, nav, params = {}) {
       <details>
         <summary style="min-height:48px;display:flex;align-items:center;cursor:pointer">تفاصيل أكتر: موسم ورسمية ووسوم وسعر</summary>
         <div class="field"><label>العوالم المسموحة (توسيع صريح بس)</label>
-          <div class="chip-row" style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="chip-row" style="display:flex;gap:12px;flex-wrap:wrap">
             ${worlds.map((w) => `<button type="button" class="chip" data-allowed="${esc(w.id)}" aria-pressed="${allowed.includes(w.id)}"
               style="min-height:48px;${allowed.includes(w.id) ? 'background:var(--primary,#0a6b5e);color:var(--on-primary,#fff)' : ''}">${esc(w.label)}</button>`).join('')}
           </div>
@@ -421,7 +421,7 @@ export async function render(root, store, nav, params = {}) {
         <h2 class="section-title" style="margin-top:0">تحذف «${esc(item.name)}» نهائيًا؟</h2>
         <p>${impact.length ? esc(impact.join(' ')) + '.' : 'ما فيش أطقم ولا سجل لبس هيتأثروا.'}
            الحذف النهائي ما فيهوش تراجع.</p>
-        <div style="display:grid;gap:8px;margin-top:12px">
+        <div style="display:grid;gap:12px;margin-top:12px">
           <button type="button" class="btn btn-primary" data-d="archive" style="min-height:52px">أرشفها بدل الحذف</button>
           <button type="button" class="btn" data-d="delete" style="min-height:52px;background:var(--danger,#b3261e);color:#fff">احذف نهائيًا</button>
           <button type="button" class="btn btn-outline" data-d="cancel" style="min-height:52px">إلغاء</button>

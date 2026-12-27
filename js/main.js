@@ -37,7 +37,7 @@ export const todayKey = (d = new Date()) =>
 // ---------- shell DOM ----------
 const appEl = document.getElementById('app') || document.body;
 appEl.innerHTML = `
-  <header class="app-header" style="display:flex;align-items:center;gap:8px;padding:10px 16px;position:sticky;top:0;z-index:20">
+  <header class="app-header" style="display:flex;align-items:center;gap:12px;padding:10px 16px;position:sticky;top:0;z-index:20">
     <button type="button" class="btn btn-outline" id="hdr-back" aria-label="رجوع" hidden style="min-width:48px;min-height:48px">${icon('caret-right') || '›'}</button>
     <h1 class="display-title grow" id="hdr-title" style="margin:0">اليوم</h1>
     <button type="button" class="btn btn-outline" id="hdr-search" aria-label="بحث في الدولاب" style="min-width:48px;min-height:48px">${icon('magnifying-glass') || 'بحث'}</button>
@@ -54,7 +54,7 @@ appEl.innerHTML = `
         <span class="icon" aria-hidden="true">${icon(ic)}</span><span class="small">${label}</span></button>`).join('')}
   </nav>
   <div id="sheet-host"></div>
-  <div id="toast-host" aria-live="polite" style="position:fixed;inset-inline:16px;z-index:60;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>`;
+  <div id="toast-host" aria-live="polite" style="position:fixed;inset-inline:16px;z-index:60;display:flex;flex-direction:column;gap:12px;pointer-events:none"></div>`;
 
 const root = appEl.querySelector('#screen-root');
 const titleEl = appEl.querySelector('#hdr-title');
@@ -143,7 +143,7 @@ const store = {
       const sheet = store.openSheet(`
         <h2 class="section-title" style="margin-top:0">${esc(title)}</h2>
         ${body ? `<p>${body}</p>` : ''}
-        <div class="row" style="gap:8px;margin-top:16px">
+        <div class="row" style="gap:12px;margin-top:16px">
           <button type="button" class="btn ${danger ? '' : 'btn-primary'} grow" data-act="yes" style="min-height:48px;${danger ? 'background:var(--danger,#b3261e);color:#fff' : ''}">${esc(confirmLabel)}</button>
           <button type="button" class="btn btn-outline grow" data-act="no" style="min-height:48px">${esc(cancelLabel)}</button>
         </div>`);
@@ -163,7 +163,7 @@ const store = {
     wrap.innerHTML = `
       <div class="sheet-backdrop" style="position:absolute;inset:0;background:rgba(0,0,0,.45)"></div>
       <section class="sheet card" role="dialog" aria-modal="true"
-        style="position:relative;width:100%;max-height:88dvh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))">
+        style="position:relative;width:100%;max-height:88dvh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))">
         <div aria-hidden="true" style="width:44px;height:5px;border-radius:99px;background:var(--border,#ccc);margin:0 auto 14px"></div>
         ${html}
       </section>`;
@@ -248,7 +248,7 @@ function renderOnboarding() {
       <p class="muted">طقم بيتكرر وقطع بتتنسي؟ هنا كل قطعة ليها دورها.</p>
       <button type="button" class="btn btn-primary" id="ob-photo" style="min-height:52px;width:100%;margin-top:16px">صوّر أول قطعة</button>
       <p class="hint">صورك على موبايلك بس، من غير حساب.</p>
-      <div class="row" style="justify-content:center;gap:8px;margin-top:8px">
+      <div class="row" style="justify-content:center;gap:12px;margin-top:8px">
         <button type="button" class="btn btn-outline" id="ob-backup" style="min-height:48px">عندي نسخة احتياطية</button>
         <button type="button" class="btn btn-outline" id="ob-skip" style="min-height:48px">تخطي</button>
       </div>
@@ -315,7 +315,7 @@ appEl.querySelectorAll('.nav-tab').forEach((b) =>
 appEl.querySelector('#fab').addEventListener('click', () => {
   const sheet = store.openSheet(`
     <h2 class="section-title" style="margin-top:0">ضيف قطعة</h2>
-    <div style="display:grid;gap:8px">
+    <div style="display:grid;gap:12px">
       <button type="button" class="btn btn-primary" data-mode="camera" style="min-height:56px">${icon('camera')} صوّر قطعة</button>
       <button type="button" class="btn btn-outline" data-mode="gallery" style="min-height:56px">${icon('image-square')} من المعرض</button>
       <button type="button" class="btn btn-outline" data-mode="manual" style="min-height:56px">إضافة يدوية من غير صورة</button>

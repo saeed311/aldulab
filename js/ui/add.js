@@ -62,12 +62,12 @@ export async function render(root, store, nav, params = {}) {
           <div class="anim-wrap">${anim('ANIM-02')}</div>
           <p>خلفية سادة وإضاءة نهار وقطعة واحدة تملأ الصورة، كده اللون يطلع أقرب للحقيقي.</p>
         </div>` : ''}
-      <div style="display:grid;gap:8px;margin-top:12px">
-        <label class="btn btn-primary" style="min-height:60px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">
+      <div style="display:grid;gap:12px;margin-top:12px">
+        <label class="btn btn-primary" style="min-height:60px;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer">
           ${icon('camera')} صوّر قطعة
           <input type="file" accept="image/*" capture="environment" id="in-camera" hidden>
         </label>
-        <label class="btn btn-outline" style="min-height:60px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">
+        <label class="btn btn-outline" style="min-height:60px;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer">
           ${icon('image-square')} من المعرض (حتى ${MAX_BATCH} صورة مرة واحدة)
           <input type="file" accept="image/*" multiple id="in-gallery" hidden>
         </label>
@@ -86,7 +86,7 @@ export async function render(root, store, nav, params = {}) {
   function reviewHtml() {
     const d = drafts[idx];
     const batch = drafts.length > 1;
-    const chipRow = (act, list, cur) => `<div class="chip-row" style="display:flex;gap:8px;flex-wrap:wrap">
+    const chipRow = (act, list, cur) => `<div class="chip-row" style="display:flex;gap:12px;flex-wrap:wrap">
       ${list.map((x) => `<button type="button" class="chip" data-act="${act}" data-id="${esc(x.id)}" aria-pressed="${cur === x.id}"
         style="min-height:48px;${cur === x.id ? 'background:var(--primary,#0a6b5e);color:var(--on-primary,#fff)' : ''}">${esc(x.label)}</button>`).join('')}</div>`;
     const ready = d.world && d.category && d.name.trim();
@@ -94,7 +94,7 @@ export async function render(root, store, nav, params = {}) {
 
     return `
     <section>
-      <div class="row" style="align-items:center;gap:8px;margin-top:8px">
+      <div class="row" style="align-items:center;gap:12px;margin-top:8px">
         <h2 class="display-title grow" style="margin:0">${batch ? 'مراجعة الدفعة' : 'مراجعة القطعة'}</h2>
         ${batch ? `<span class="badge num">${idx + 1} من ${drafts.length}</span>` : ''}
       </div>
@@ -107,7 +107,7 @@ export async function render(root, store, nav, params = {}) {
         ${d.previewUrl
           ? `<img src="${esc(d.previewUrl)}" alt="صورة القطعة" id="draft-photo" style="width:100%;max-height:40dvh;object-fit:cover;border-radius:12px;display:block">`
           : common.garmentArt({ category: d.category, subcategory: d.subcategory, colorHex: d.colorHex }, 'garment-art-lg')}
-        <div class="row" style="align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <div class="row" style="align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
           <span style="width:40px;height:40px;border-radius:10px;background:${esc(d.colorHex || '#ccc')};border:1px solid var(--border,#ddd);flex:none"></span>
           <div class="grow">
             <div>${esc(d.colorName || 'لون من الصورة')}</div>
@@ -142,7 +142,7 @@ export async function render(root, store, nav, params = {}) {
 
       <div class="field" style="margin-top:16px">
         <label for="d-copies">عندي منها كذا نسخة</label>
-        <div class="row" style="align-items:center;gap:8px">
+        <div class="row" style="align-items:center;gap:12px">
           <button type="button" class="btn btn-outline" data-act="copies-" aria-label="قلل النسخ" style="min-width:52px;min-height:52px">−</button>
           <input class="input num" id="d-copies" type="number" inputmode="numeric" min="1" max="30" value="${d.copies}" style="min-height:52px;width:90px;text-align:center">
           <button type="button" class="btn btn-outline" data-act="copies+" aria-label="زوّد النسخ" style="min-width:52px;min-height:52px">+</button>
@@ -150,7 +150,7 @@ export async function render(root, store, nav, params = {}) {
         </div>
       </div>`}
 
-      ${batch ? `<div class="row" style="gap:8px;margin-top:16px;flex-wrap:wrap">
+      ${batch ? `<div class="row" style="gap:12px;margin-top:16px;flex-wrap:wrap">
           <button type="button" class="btn btn-outline grow" data-act="prev" style="min-height:52px" ${idx === 0 ? 'disabled' : ''}>السابق</button>
           <button type="button" class="btn btn-outline grow" data-act="next" style="min-height:52px" ${idx >= drafts.length - 1 ? 'disabled' : ''}>التالي</button>
           <button type="button" class="btn btn-outline grow" data-act="apply-rest" style="min-height:52px" ${ready ? '' : 'disabled'}>طبّق العالم والفئة على الباقي</button>
