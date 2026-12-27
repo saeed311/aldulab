@@ -93,7 +93,7 @@ function draw(root, store, nav) {
   store.fillPhotos?.(root);
 }
 function backBtn() {
-  return `<button class="btn btn-ghost back-btn" data-nav="hub">${safe(() => icon('caret-right'), '')} رجوع للإعدادات</button>`;
+  return `<button type="button" class="btn btn-ghost back-btn" data-nav="hub">${safe(() => icon('caret-right'), '')} رجوع للإعدادات</button>`;
 }
 // Sub-screen head: back + section name. The shell header already carries
 // «الإعدادات», so the body never repeats a display title (v11 double-title fix).
@@ -139,7 +139,7 @@ function drawHub(root, store, nav) {
       ${groupHead(group)}
       <div class="group-card">
       ${rows.map(([key, ic, label, sub]) => `
-        <button class="list-row" data-nav="${key}" aria-label="${esc(label)}: ${esc(sub)}">
+        <button type="button" class="list-row" data-nav="${key}" aria-label="${esc(label)}: ${esc(sub)}">
           ${safe(() => icon(ic), '')}
           <span class="row-main">
             <span class="row-title">${esc(label)}</span><br>
@@ -203,7 +203,7 @@ function drawAppearance(root, store, nav) {
         <p class="muted">لون الخيط واللمسات المختارة، مش لون الأزرار الأساسية. أي لون تباينه مع النص الأبيض أقل من 4.5:1 هيترفض عشان الكلام يفضل مقروء.</p>
         <div class="swatch-row accent-row" role="group" aria-label="ألوان تمييز جاهزة">
           ${ACCENT_PRESETS.map(([hex, name]) => `
-            <button class="swatch accent-swatch" data-accent="${hex}" aria-pressed="${accent === hex}"
+            <button type="button" class="swatch accent-swatch" data-accent="${hex}" aria-pressed="${accent === hex}"
               aria-label="لون تمييز ${esc(name)}" title="${esc(name)}"
               style="--swatch:${hex}">${accent === hex ? `<span class="swatch-check" aria-hidden="true">${safe(() => icon('check'), '')}</span>` : ''}</button>`).join('')}
         </div>
@@ -226,7 +226,7 @@ function drawAppearance(root, store, nav) {
             <span class="row-title">أصوات خفيفة</span><br>
             <span class="row-sub">نقرة هادية عند التنقل والنجاح، مقفولة افتراضيًا</span>
           </span>
-          <button class="switch" data-act="sound-toggle" role="switch" aria-checked="${sound}"
+          <button type="button" class="switch" data-act="sound-toggle" role="switch" aria-checked="${sound}"
             aria-label="أصوات خفيفة"></button>
         </div>
       </div>
@@ -289,7 +289,7 @@ function drawRotation(root, store, nav) {
           <span class="muted">يوم</span>
         </div>`).join('')}
         <div class="row row-actions">
-          <button class="btn btn-primary" data-act="save-neglect">احفظ فترات الإهمال</button>
+          <button type="button" class="btn btn-primary" data-act="save-neglect">احفظ فترات الإهمال</button>
         </div>
       </div>
     </section>
@@ -309,7 +309,7 @@ function drawRotation(root, store, nav) {
         ${worlds.map((w) => `
         <div class="list-row">
           <span class="row-main row-title">${esc(w.name)}</span>
-          <button class="switch" data-enabled="${esc(w.id)}" role="switch" aria-checked="${enabled.includes(w.id)}"
+          <button type="button" class="switch" data-enabled="${esc(w.id)}" role="switch" aria-checked="${enabled.includes(w.id)}"
             aria-label="إظهار عالم ${esc(w.name)} في شاشة اليوم"></button>
         </div>`).join('')}
       </div>
@@ -319,7 +319,7 @@ function drawRotation(root, store, nav) {
       <div class="card">
         <div class="list-row">
           <span class="row-main row-title">فكّرني بطقم النهاردة</span>
-          <button class="switch" data-act="reminder-toggle" role="switch" aria-checked="${!!reminder}"
+          <button type="button" class="switch" data-act="reminder-toggle" role="switch" aria-checked="${!!reminder}"
             aria-label="تفعيل التذكير الصباحي"></button>
         </div>
     ${reminder ? `<div class="field">
@@ -390,7 +390,7 @@ function drawBackup(root, store, nav) {
       <p class="muted">النسخة ملف واحد فيه قطعك وصورها وأطقمك وسجل لبسها وإعداداتك وتخصيصك، ببصمة تحقق تكشف تلف الملف. البصمة مش تشفير، فاحفظ الملف في مكان أمين.</p>
       <p class="error-text">مسح بيانات المتصفح بيمسح الدولاب كله لو ما عندكش نسخة ملف بره المتصفح.</p>
       <div class="row row-wrap">
-        <button class="btn btn-primary" data-act="export">${safe(() => icon('download-simple'), '')} صدّر نسخة</button>
+        <button type="button" class="btn btn-primary" data-act="export">${safe(() => icon('download-simple'), '')} صدّر نسخة</button>
         <label class="btn btn-outline btn-file" for="import-file">
           ${safe(() => icon('upload-simple'), '')} استورد نسخة</label>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -415,8 +415,8 @@ function drawBackup(root, store, nav) {
       ${arr(preview.warnings).map((w) => `<p class="hint">${esc(w)}</p>`).join('')}
       <p class="error-text">الاستبدال كامل: بياناتك الحالية هتتشال وييجي مكانها اللي في الملف، من غير دمج. لسه ما اتكتبش أي حاجة.</p>
       <div class="row row-wrap">
-        <button class="btn btn-danger-solid" data-act="import-confirm">استبدل الكل</button>
-        <button class="btn btn-outline" data-act="import-cancel">إلغاء</button>
+        <button type="button" class="btn btn-danger-solid" data-act="import-confirm">استبدل الكل</button>
+        <button type="button" class="btn btn-outline" data-act="import-cancel">إلغاء</button>
       </div>
     </section>` : ''}`;
   wireNav(root, store, nav);
@@ -617,7 +617,7 @@ function drawRules(root, store, nav) {
     <section class="card editor-card">
       <h2 class="section-title section-title-flush">${d.id ? 'عدّل القاعدة' : 'قاعدة جديدة'}</h2>
       <div class="chip-row" role="radiogroup" aria-label="نوع القاعدة">
-        ${RULE_TYPES.map(([v, l]) => `<button class="chip" data-ruletype="${v}" aria-pressed="${d.kind === v}">${l}</button>`).join('')}
+        ${RULE_TYPES.map(([v, l]) => `<button type="button" class="chip" data-ruletype="${v}" aria-pressed="${d.kind === v}">${l}</button>`).join('')}
       </div>
       <div class="field"><label>الطرف الأول</label>${sideField('a', d.aKind, d.aValue)}</div>
       ${d.kind !== 'favorite' ? `<div class="field"><label>الطرف الثاني</label>${sideField('b', d.bKind, d.bValue)}</div>` : ''}
@@ -636,16 +636,16 @@ function drawRules(root, store, nav) {
       <div class="field">
         <label>تشتغل في عوالم معينة بس؟ سيبها فاضية يعني كل العوالم</label>
         <div class="chip-row">
-          ${worlds.map((w) => `<button class="chip" data-ruleworld="${esc(w.id)}" aria-pressed="${d.worlds.includes(w.id)}">${esc(w.name)}</button>`).join('')}
+          ${worlds.map((w) => `<button type="button" class="chip" data-ruleworld="${esc(w.id)}" aria-pressed="${d.worlds.includes(w.id)}">${esc(w.name)}</button>`).join('')}
         </div>
       </div>
       <div class="list-row">
         <span class="row-main row-title">مفعّلة</span>
-        <button class="switch" data-act="rule-enabled" role="switch" aria-checked="${d.enabled}" aria-label="القاعدة مفعّلة"></button>
+        <button type="button" class="switch" data-act="rule-enabled" role="switch" aria-checked="${d.enabled}" aria-label="القاعدة مفعّلة"></button>
       </div>
       <div class="row row-wrap row-actions">
-        <button class="btn btn-primary" data-act="rule-save">${d.id ? 'احفظ التعديل' : 'ضيف القاعدة'}</button>
-        ${d.id ? '<button class="btn btn-outline" data-act="rule-cancel">إلغاء التعديل</button>' : ''}
+        <button type="button" class="btn btn-primary" data-act="rule-save">${d.id ? 'احفظ التعديل' : 'ضيف القاعدة'}</button>
+        ${d.id ? '<button type="button" class="btn btn-outline" data-act="rule-cancel">إلغاء التعديل</button>' : ''}
       </div>
     </section>
     ${groupHead(`قواعدك (${rules.length})`)}
@@ -656,11 +656,11 @@ function drawRules(root, store, nav) {
         <p class="flush"><strong>${esc(ruleSentence(store, r))}</strong></p>
         <p class="muted small">أولوية ${esc(r.priority ?? 3)}${scopeWorlds.length ? ` · في ${scopeWorlds.map((w) => esc(defName(store, 'worlds', w))).join('، ')} بس` : ' · في كل العوالم'}${enabled ? '' : ' · موقوفة'}</p>
         <div class="row row-wrap">
-          <button class="switch" data-rule-toggle="${esc(r.id)}" role="switch" aria-checked="${enabled}" aria-label="تفعيل القاعدة"></button>
-          <button class="icon-btn" data-rule-up="${esc(r.id)}" aria-label="ارفع أولوية القاعدة">${safe(() => icon('caret-up'), 'أعلى')}</button>
-          <button class="icon-btn" data-rule-down="${esc(r.id)}" aria-label="انزل بأولوية القاعدة">${safe(() => icon('caret-down'), 'أقل')}</button>
-          <button class="btn btn-outline" data-rule-edit="${esc(r.id)}">عدّل</button>
-          <button class="btn btn-danger" data-rule-delete="${esc(r.id)}">احذف</button>
+          <button type="button" class="switch" data-rule-toggle="${esc(r.id)}" role="switch" aria-checked="${enabled}" aria-label="تفعيل القاعدة"></button>
+          <button type="button" class="icon-btn" data-rule-up="${esc(r.id)}" aria-label="ارفع أولوية القاعدة">${safe(() => icon('caret-up'), 'أعلى')}</button>
+          <button type="button" class="icon-btn" data-rule-down="${esc(r.id)}" aria-label="انزل بأولوية القاعدة">${safe(() => icon('caret-down'), 'أقل')}</button>
+          <button type="button" class="btn btn-outline" data-rule-edit="${esc(r.id)}">عدّل</button>
+          <button type="button" class="btn btn-danger" data-rule-delete="${esc(r.id)}">احذف</button>
         </div>
       </div>`;
     }).join('') : '<p class="muted">لسه ما عندكش قواعد. مثال: «لا تجمع الأسود مع البني» أو قطعة مفضلة تتقدم دايمًا.</p>'}`;
@@ -841,17 +841,17 @@ function drawFlex(root, store, nav) {
       <div class="card">
         ${SECTIONS.map(([key, label]) => `
           <div class="list-row">
-            <button class="row-main settings-row-main" data-flex="${key}" aria-label="افتح قسم ${esc(label)}">
+            <button type="button" class="row-main settings-row-main" data-flex="${key}" aria-label="افتح قسم ${esc(label)}">
               <span class="row-main">
                 <span class="row-title">${esc(label)}</span><br>
                 <span class="row-sub muted small num">${defList(store, key).length} عنصر</span>
               </span>
               <span class="row-chevron" aria-hidden="true">${safe(() => icon('caret-left'), '')}</span>
             </button>
-            <button class="btn btn-outline btn-sm" data-restore="${key}">استعادة الافتراضي</button>
+            <button type="button" class="btn btn-outline btn-sm" data-restore="${key}">استعادة الافتراضي</button>
           </div>`).join('')}
           <div class="list-row">
-            <button class="row-main settings-row-main" data-nav="rules">
+            <button type="button" class="row-main settings-row-main" data-nav="rules">
               <span class="row-main">
                 <span class="row-title">قواعدي</span><br>
                 <span class="row-sub muted small num">${arr(store.rules).length} قاعدة</span>
@@ -860,7 +860,7 @@ function drawFlex(root, store, nav) {
             </button>
           </div>
           <div class="list-row">
-            <button class="row-main settings-row-main" data-nav="weights">
+            <button type="button" class="row-main settings-row-main" data-nav="weights">
               <span class="row-main">
                 <span class="row-title">أوزان الاقتراح</span><br>
                 <span class="row-sub muted small">معاينة حية قبل الحفظ</span>
@@ -907,15 +907,15 @@ function drawFlexSection(root, store, nav) {
   const entries = defList(store, section);
   root.innerHTML = `
     <div class="section-head sub-head">
-      <button class="btn btn-ghost back-btn" data-act="flex-back">${safe(() => icon('caret-right'), '')} رجوع لمركز التخصيص</button>
+      <button type="button" class="btn btn-ghost back-btn" data-act="flex-back">${safe(() => icon('caret-right'), '')} رجوع لمركز التخصيص</button>
       <h2 class="section-title">${esc(label)}</h2>
     </div>
     ${msgHtml()}
     ${section === 'formalityLabels' ? '<p class="hint">ترتيب الدرجات برقمها، وتقدر تضيف درجة جديدة فوق الخمسة لو محتاجها.</p>' : ''}
     ${S.editing && S.editing.section === section ? editorHtml(store, section) : `
     <div class="row row-wrap">
-      <button class="btn btn-primary" data-act="add">${safe(() => icon('plus'), '')} ضيف</button>
-      <button class="btn btn-outline" data-act="restore">استعادة الافتراضي للقسم ده</button>
+      <button type="button" class="btn btn-primary" data-act="add">${safe(() => icon('plus'), '')} ضيف</button>
+      <button type="button" class="btn btn-outline" data-act="restore">استعادة الافتراضي للقسم ده</button>
     </div>
     ${section === 'templates' && store.outfits.length ? `<div class="field">
       <label for="tpl-from-outfit">اعمل قالب من طقم محفوظ</label>
@@ -924,7 +924,7 @@ function drawFlexSection(root, store, nav) {
           <option value="">اختار طقم…</option>
           ${store.outfits.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}
         </select>
-        <button class="btn btn-outline" data-act="tpl-save">احفظه كقالب</button>
+        <button type="button" class="btn btn-outline" data-act="tpl-save">احفظه كقالب</button>
       </div></div>` : ''}
     <div class="stack">
       ${entries.length ? entries.map((e, idx) => entryRow(store, section, e, idx, entries.length)).join('')
@@ -949,13 +949,13 @@ function entryRow(store, section, e, idx, total) {
     </div>
     <div class="row row-wrap row-actions">
       ${section !== 'formalityLabels' ? `
-      <button class="icon-btn" data-move="-1" data-id="${esc(e.id)}" ${idx === 0 ? 'disabled' : ''} aria-label="حرّك ${esc(e.name)} لفوق">${safe(() => icon('caret-up'), 'فوق')}</button>
-      <button class="icon-btn" data-move="1" data-id="${esc(e.id)}" ${idx === total - 1 ? 'disabled' : ''} aria-label="حرّك ${esc(e.name)} لتحت">${safe(() => icon('caret-down'), 'تحت')}</button>` : ''}
-      ${section === 'templates' && e.kind !== 'category' ? `<button class="btn btn-primary" data-apply="${esc(e.id)}">طبّق القالب</button>` : ''}
-      <button class="btn btn-outline" data-edit="${esc(e.id)}">عدّل</button>
-      ${section !== 'formalityLabels' ? `<button class="btn btn-outline" data-duplicate="${esc(e.id)}">كرّر</button>` : ''}
-      ${section !== 'formalityLabels' ? `<button class="btn btn-outline" data-archive="${esc(e.id)}">${e.archived ? 'رجّعه من الأرشيف' : (section === 'customFields' ? 'عطّله' : 'أرشف')}</button>` : ''}
-      <button class="btn btn-danger" data-delete="${esc(e.id)}">احذف</button>
+      <button type="button" class="icon-btn" data-move="-1" data-id="${esc(e.id)}" ${idx === 0 ? 'disabled' : ''} aria-label="حرّك ${esc(e.name)} لفوق">${safe(() => icon('caret-up'), 'فوق')}</button>
+      <button type="button" class="icon-btn" data-move="1" data-id="${esc(e.id)}" ${idx === total - 1 ? 'disabled' : ''} aria-label="حرّك ${esc(e.name)} لتحت">${safe(() => icon('caret-down'), 'تحت')}</button>` : ''}
+      ${section === 'templates' && e.kind !== 'category' ? `<button type="button" class="btn btn-primary" data-apply="${esc(e.id)}">طبّق القالب</button>` : ''}
+      <button type="button" class="btn btn-outline" data-edit="${esc(e.id)}">عدّل</button>
+      ${section !== 'formalityLabels' ? `<button type="button" class="btn btn-outline" data-duplicate="${esc(e.id)}">كرّر</button>` : ''}
+      ${section !== 'formalityLabels' ? `<button type="button" class="btn btn-outline" data-archive="${esc(e.id)}">${e.archived ? 'رجّعه من الأرشيف' : (section === 'customFields' ? 'عطّله' : 'أرشف')}</button>` : ''}
+      <button type="button" class="btn btn-danger" data-delete="${esc(e.id)}">احذف</button>
     </div>
   </div>`;
 }
@@ -988,7 +988,7 @@ function editorHtml(store, section) {
     ${options.map(([v, l]) => `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const toggle = (key, value, label) => `<div class="list-row">
     <span class="row-main row-title">${label}</span>
-    <button class="switch" data-draft-toggle="${key}" role="switch" aria-checked="${!!value}" aria-label="${esc(label)}"></button></div>`;
+    <button type="button" class="switch" data-draft-toggle="${key}" role="switch" aria-checked="${!!value}" aria-label="${esc(label)}"></button></div>`;
 
   let extra = '';
   if (section === 'worlds') {
@@ -1004,15 +1004,15 @@ function editorHtml(store, section) {
             <option value="">نفس دور الفئة</option>
             ${Object.entries(ROLE_LABEL).map(([v, l]) => `<option value="${v}" ${s.role === v ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
-          <button class="icon-btn" data-sub-move="-1" data-sub="${i}" aria-label="حرّك لفوق">${safe(() => icon('caret-up'), 'فوق')}</button>
-          <button class="icon-btn" data-sub-move="1" data-sub="${i}" aria-label="حرّك لتحت">${safe(() => icon('caret-down'), 'تحت')}</button>
-          <button class="btn btn-outline" data-sub-archive="${i}" aria-pressed="${!!s.archived}">${s.archived ? 'رجّعها' : 'أرشفها'}</button>
-          <button class="btn btn-danger" data-sub-delete="${i}">احذفها</button>
+          <button type="button" class="icon-btn" data-sub-move="-1" data-sub="${i}" aria-label="حرّك لفوق">${safe(() => icon('caret-up'), 'فوق')}</button>
+          <button type="button" class="icon-btn" data-sub-move="1" data-sub="${i}" aria-label="حرّك لتحت">${safe(() => icon('caret-down'), 'تحت')}</button>
+          <button type="button" class="btn btn-outline" data-sub-archive="${i}" aria-pressed="${!!s.archived}">${s.archived ? 'رجّعها' : 'أرشفها'}</button>
+          <button type="button" class="btn btn-danger" data-sub-delete="${i}">احذفها</button>
         </div>`).join('')}
       </div>
       <div class="row row-wrap row-actions">
         <input class="input grow" id="new-sub" placeholder="اسم فئة فرعية جديدة" aria-label="اسم فئة فرعية جديدة">
-        <button class="btn btn-outline" data-act="sub-add">ضيف فرعية</button>
+        <button type="button" class="btn btn-outline" data-act="sub-add">ضيف فرعية</button>
       </div>`;
   } else if (section === 'colors') {
     extra = field('درجة اللون', `<div class="row">
@@ -1027,7 +1027,7 @@ function editorHtml(store, section) {
   } else if (section === 'occasions') {
     extra = field('الرسمية المستهدفة من 1 إلى 5', num('formality', d.formality, 1, 5, 0.5))
       + field('العوالم المسموحة، فاضية يعني الكل', `<div class="chip-row">
-        ${worlds.map((w) => `<button class="chip" data-draft-world="${esc(w.id)}" aria-pressed="${arr(d.worlds).includes(w.id)}">${esc(w.name)}</button>`).join('')}
+        ${worlds.map((w) => `<button type="button" class="chip" data-draft-world="${esc(w.id)}" aria-pressed="${arr(d.worlds).includes(w.id)}">${esc(w.name)}</button>`).join('')}
         </div>`);
   } else if (section === 'statuses') {
     extra = toggle('available', d.available, 'متاحة للاقتراح')
@@ -1055,13 +1055,13 @@ function editorHtml(store, section) {
     ${field('الاسم', text('name', d.name, 'maxlength="40"'))}
     ${section !== 'formalityLabels' && section !== 'colors' ? field('الأيقونة', `
       <div class="row row-wrap icon-choices" role="radiogroup" aria-label="اختيار أيقونة">
-        ${ICON_CHOICES.map((ic) => `<button class="icon-btn icon-choice-btn${d.icon === ic ? ' is-selected' : ''}" data-draft-icon="${ic}"
+        ${ICON_CHOICES.map((ic) => `<button type="button" class="icon-btn icon-choice-btn${d.icon === ic ? ' is-selected' : ''}" data-draft-icon="${ic}"
           role="radio" aria-checked="${d.icon === ic}" aria-label="أيقونة ${esc(ic)}">${safe(() => icon(ic), ic)}</button>`).join('')}
       </div>`) : ''}
     ${extra}
     <div class="row row-wrap row-actions">
-      <button class="btn btn-primary" data-act="editor-save">احفظ</button>
-      <button class="btn btn-outline" data-act="editor-cancel">إلغاء</button>
+      <button type="button" class="btn btn-primary" data-act="editor-save">احفظ</button>
+      <button type="button" class="btn btn-outline" data-act="editor-cancel">إلغاء</button>
     </div>
   </section>`;
 }
@@ -1283,10 +1283,10 @@ async function deleteDefinitionFlow(root, store, nav, section, entry) {
           ${alternatives.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}
         </select></div>`}
     <div class="stack">
-      ${section !== 'customFields' && alternatives.length ? '<button class="btn btn-danger-solid" data-act="move-delete">انقل واحذف نهائيًا</button>' : ''}
-      ${section === 'customFields' ? '<button class="btn btn-danger-solid" data-act="move-delete">احذف الحقل وقيمه</button>' : ''}
-      ${section !== 'formalityLabels' ? `<button class="btn btn-primary" data-act="archive-instead">${section === 'customFields' ? 'عطّله بدل الحذف' : 'أرشفه بدل الحذف'}</button>` : ''}
-      <button class="btn btn-outline" data-act="cancel">إلغاء</button>
+      ${section !== 'customFields' && alternatives.length ? '<button type="button" class="btn btn-danger-solid" data-act="move-delete">انقل واحذف نهائيًا</button>' : ''}
+      ${section === 'customFields' ? '<button type="button" class="btn btn-danger-solid" data-act="move-delete">احذف الحقل وقيمه</button>' : ''}
+      ${section !== 'formalityLabels' ? `<button type="button" class="btn btn-primary" data-act="archive-instead">${section === 'customFields' ? 'عطّله بدل الحذف' : 'أرشفه بدل الحذف'}</button>` : ''}
+      <button type="button" class="btn btn-outline" data-act="cancel">إلغاء</button>
     </div>`);
   sheet.el.querySelector('[data-act="cancel"]').addEventListener('click', () => sheet.close());
   sheet.el.querySelector('[data-act="archive-instead"]')?.addEventListener('click', async () => {
@@ -1487,9 +1487,9 @@ function drawWeights(root, store, nav) {
     ${groupHead('معاينة حية: أطقم النهاردة بالأوزان دي')}
     <div id="weights-preview" class="stack" aria-live="polite">${previewHtml(store, draft)}</div>
     <div class="row row-wrap row-actions">
-      <button class="btn btn-primary" data-act="weights-save">احفظ الأوزان</button>
-      <button class="btn btn-outline" data-act="weights-cancel">إلغاء</button>
-      <button class="btn btn-outline" data-act="weights-restore">استعادة الافتراضي</button>
+      <button type="button" class="btn btn-primary" data-act="weights-save">احفظ الأوزان</button>
+      <button type="button" class="btn btn-outline" data-act="weights-cancel">إلغاء</button>
+      <button type="button" class="btn btn-outline" data-act="weights-restore">استعادة الافتراضي</button>
     </div>`;
   wireNav(root, store, nav);
 
@@ -1566,7 +1566,7 @@ function drawAbout(root, store, nav) {
       <h2 class="section-title">بياناتك</h2>
       <p class="muted">عندك ${store.items.length} قطعة و${store.outfits.length} طقم و${store.wearLog.length} سجل لبس على الجهاز ده.
       مسح بيانات المتصفح بيمسح الدولاب إن لم توجد نسخة ملف، فصدّر نسخة من قسم النسخ الاحتياطي كل فترة.</p>
-      <button class="btn btn-outline" data-nav="backup">روح للنسخ الاحتياطي</button>
+      <button type="button" class="btn btn-outline" data-nav="backup">روح للنسخ الاحتياطي</button>
     </section>
     <section class="card">
       <h2 class="section-title">التراخيص</h2>

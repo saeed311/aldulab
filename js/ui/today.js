@@ -367,7 +367,7 @@ export async function render(root, store, nav, params = {}) {
     if (act === 'world') { state.world = id; state.locked.clear(); state.excluded.clear(); draw(true); }
     else if (act === 'weather') { state.weather = id; draw(true); }
     else if (act === 'occasion') { state.occasion = id; draw(true); }
-    else if (act === 'add') nav.go('add', { mode: 'camera' });
+    else if (act === 'add') nav.go('add', { world: state.world });
     else if (act === 'retry') draw(true);
     else if (act === 'unlock-all') { state.locked.clear(); draw(true); }
     else if (act === 'lock' || act === 'piece') {

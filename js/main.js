@@ -41,7 +41,7 @@ export const todayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // ---------- shell DOM (static in index.html) ----------
-const root = document.getElementById('screen-root');
+let root = document.getElementById('screen-root');
 const titleEl = document.getElementById('hdr-title');
 const backBtn = document.getElementById('hdr-back');
 const utilityBtn = document.getElementById('hdr-utility');
@@ -333,6 +333,15 @@ async function renderRoute(screen, params) {
   prevScreen = screen;
 
   const update = async () => {
+    /* ROOT-CAUSE FIX (v12): #screen-root is persistent, and screens attach
+       delegated listeners to it (today/wardrobe addEventListener, add/item
+       root.onclick). Without disposal every revisit stacked another handler:
+       one «لبسته» tap recorded 4 wears and opened 4 sheets, so «إلغاء»
+       needed a tap per stacked layer, and stale handlers fired on other
+       screens. A fresh root node per route discards ALL prior listeners. */
+    const fresh = root.cloneNode(false);
+    root.replaceWith(fresh);
+    root = fresh;
     applyShell(screen, onboarding);
     window.scrollTo(0, 0);
     if (onboarding) { renderOnboarding(); return; }

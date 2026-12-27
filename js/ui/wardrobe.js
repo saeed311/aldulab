@@ -236,12 +236,18 @@ export async function render(root, store, nav, params = {}) {
         <button type="button" class="btn btn-primary" data-apply>اعرض <span class="num">${filtered().length}</span> قطعة</button>
         <button type="button" class="btn btn-tertiary" data-clear>مسح الكل</button>
       </div>`);
+    /* v12: update in place. Closing+reopening the sheet on every chip
+       swallowed the next tap during the exit/enter animation. */
     sheet.el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
       const { act, id } = b.dataset;
       if (act === 'world') state.world = id;
       else if (act === 'cat') state.category = id;
       else if (act === 'status') { state.status = id; if (id === 'needs_wash' || id === 'washing') state.bulk = true; }
-      sheet.close(); draw(); filterSheet();
+      sheet.el.querySelectorAll(`[data-act="${act}"]`).forEach((x) =>
+        x.setAttribute('aria-pressed', String(x.dataset.id === id)));
+      const apply = sheet.el.querySelector('[data-apply] .num');
+      if (apply) apply.textContent = filtered().length;
+      draw(true);
     }));
     sheet.el.querySelector('[data-apply]').addEventListener('click', () => sheet.close());
     sheet.el.querySelector('[data-clear]').addEventListener('click', () => {
@@ -342,7 +348,7 @@ export async function render(root, store, nav, params = {}) {
     else if (act === 'cat') { state.category = id; draw(); }
     else if (act === 'status') { state.status = id; if (id === 'needs_wash' || id === 'washing') state.bulk = true; draw(true); }
     else if (act === 'clear-q') { state.q = ''; draw(); }
-    else if (act === 'add') nav.go('add', { mode: 'camera' });
+    else if (act === 'add') nav.go('add', ['all','shoes','outer'].includes(state.world) ? {} : { world: state.world });
     else if (act === 'bulk-on') { state.bulk = true; draw(true); }
     else if (act === 'bulk-off') { state.bulk = false; state.selected.clear(); draw(true); }
     else if (act === 'open') {

@@ -100,7 +100,7 @@ function draw(root, store, nav) {
         <div class="anim-wrap">${safe(() => anim('ANIM-10'), '')}</div>
         <p class="section-title">لسه ما فيش قطع هنا</p>
         <p class="muted">ضيف أول قطعة، وأول تسجيل لبس هيبدأ الإحصائيات.</p>
-        <button class="btn btn-primary" data-act="add">صوّر أول قطعة</button>
+        <button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button>
       </div>`;
     root.querySelector('[data-act="add"]').addEventListener('click', () => nav.go('add', { mode: 'camera' }));
     return;
@@ -123,7 +123,7 @@ function draw(root, store, nav) {
   root.innerHTML = `
     ${!store.wearLog.length ? `<section class="card stats-nudge">
       <p class="stats-nudge-text">لسه ما سجلتش لبس، أول تسجيل هيبدأ الإحصائيات</p>
-      <button class="btn btn-primary" data-act="today">روح لليوم</button>
+      <button type="button" class="btn btn-primary" data-act="today">روح لليوم</button>
     </section>` : ''}
 
     <section class="card stat-hero stats-hero" aria-label="نسبة التدوير في آخر 30 يوم">
@@ -134,7 +134,7 @@ function draw(root, store, nav) {
           <p class="muted small"><span class="num">${worn30}</span> من <span class="num">${active.length}</span> قطعة نشطة ظهرت في سجل آخر 30 يوم</p>
         </div>
       </div>
-      <button class="icon-btn stat-hero-info" data-def="نسبة القطع النشطة اللي ظهرت في سجل اللبس خلال آخر 30 يوم. دوس أي رقم تحت لشرحه."
+      <button type="button" class="icon-btn stat-hero-info" data-def="نسبة القطع النشطة اللي ظهرت في سجل اللبس خلال آخر 30 يوم. دوس أي رقم تحت لشرحه."
         aria-label="شرح نسبة التدوير">${safe(() => icon('info'), 'شرح')}</button>
     </section>
 
@@ -185,7 +185,7 @@ function draw(root, store, nav) {
 // Secondary metric: numeral + unit on one baseline, label, definition pinned
 // to the card bottom so a row of cards shares one bottom edge.
 function statCard(value, unit, label, definition, extraClass = '') {
-  return `<button class="stat-card ${extraClass}" data-def="${esc(definition)}"
+  return `<button type="button" class="stat-card ${extraClass}" data-def="${esc(definition)}"
     aria-label="${esc(label)}: ${value} ${esc(unit)}. ${esc(definition)}">
     <span class="stat-card-value"><strong class="stat-num num">${value}</strong> <span class="stat-unit">${esc(unit)}</span></span>
     <br><span class="stat-label">${esc(label)}</span><br>
@@ -198,7 +198,7 @@ function statCard(value, unit, label, definition, extraClass = '') {
 function itemRow(store, s, sub, action = '') {
   return `<div class="list-row item-row">
     ${thumb(s.item)}
-    <button class="row-main item-row-main" data-open="${esc(s.item.id)}" aria-label="افتح ${esc(s.item.name)}">
+    <button type="button" class="row-main item-row-main" data-open="${esc(s.item.id)}" aria-label="افتح ${esc(s.item.name)}">
       <span class="row-title item-row-name">${esc(s.item.name)}</span><br>
       <span class="row-sub item-row-meta">${esc(wLabel(store, wid(s.item)))} · ${esc(sub)}</span>
     </button>
@@ -218,10 +218,10 @@ function neglectedByWorld(store, neglected) {
         ? `لم تُلبس أبدًا · عندك من ${s.daysSince} يوم`
         : `ما اتلبستش من ${s.daysSince} يوم · آخر مرة ${fmtDate(s.last)}`;
       const action = st === 'clean'
-        ? `<button class="btn btn-primary btn-sm item-row-action" data-build="${esc(s.item.id)}">ابنِ حولها</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm item-row-action" data-build="${esc(s.item.id)}">ابنِ حولها</button>`
         : st === 'stored'
-          ? `<button class="btn btn-outline btn-sm item-row-action" data-restore="${esc(s.item.id)}">رجّعها من التخزين</button>`
-          : `<button class="btn btn-outline btn-sm item-row-action" data-fix="${esc(s.item.id)}">عالج حالتها</button>`;
+          ? `<button type="button" class="btn btn-outline btn-sm item-row-action" data-restore="${esc(s.item.id)}">رجّعها من التخزين</button>`
+          : `<button type="button" class="btn btn-outline btn-sm item-row-action" data-fix="${esc(s.item.id)}">عالج حالتها</button>`;
       return itemRow(store, s, sub + (s.ratio >= 2 ? ' · منسية من زمان' : ''), action);
     }).join('')}
     </div>`).join('');
@@ -330,7 +330,7 @@ function calendarHtml(store) {
     const selected = ds === S.selectedDay;
     const cls = ['cal-day', rows.length ? 'has-wear' : '', isToday ? 'today' : '', selected ? 'is-selected' : '']
       .filter(Boolean).join(' ');
-    cells.push(`<button class="${cls}" data-day="${ds}" aria-pressed="${selected}"
+    cells.push(`<button type="button" class="${cls}" data-day="${ds}" aria-pressed="${selected}"
       aria-label="${d} ${MONTHS[month]}${rows.length ? `، ${rows.length} تسجيل لبس` : '، بلا تسجيل'}${isToday ? '، النهاردة' : ''}">
       <span class="cal-day-num num">${d}</span>
     </button>`);
@@ -338,9 +338,9 @@ function calendarHtml(store) {
   return `${sectionHead('تقويم اللبس')}
     <div class="card calendar-card">
       <div class="calendar-head">
-        <button class="icon-btn" data-cal="-1" aria-label="الشهر اللي فات">${safe(() => icon('caret-right'), 'السابق')}</button>
+        <button type="button" class="icon-btn" data-cal="-1" aria-label="الشهر اللي فات">${safe(() => icon('caret-right'), 'السابق')}</button>
         <h3 class="section-title calendar-month">${MONTHS[month]} <span class="num">${year}</span></h3>
-        <button class="icon-btn" data-cal="1" aria-label="الشهر اللي جاي" ${S.monthOffset >= 0 ? 'disabled' : ''}>${safe(() => icon('caret-left'), 'التالي')}</button>
+        <button type="button" class="icon-btn" data-cal="1" aria-label="الشهر اللي جاي" ${S.monthOffset >= 0 ? 'disabled' : ''}>${safe(() => icon('caret-left'), 'التالي')}</button>
       </div>
       <div class="calendar-weekdays" aria-hidden="true">
         ${WEEKDAYS.map((d) => `<span>${d.slice(0, 3)}</span>`).join('')}
@@ -362,7 +362,7 @@ function dayDetail(store, ds) {
           <span class="row-title item-row-name">${esc(outfit?.name || wLabel(store, w.world ?? w.worldId))}</span><br>
           <span class="row-sub item-row-meta">${esc(names.join(' + '))}</span>
         </span>
-        <button class="btn btn-danger item-row-action" data-delwear="${esc(w.id)}">احذف السجل</button>
+        <button type="button" class="btn btn-danger item-row-action" data-delwear="${esc(w.id)}">احذف السجل</button>
       </div>`;
     }).join('')}</div>` : '<p class="muted">ما فيش لبس مسجل في اليوم ده.</p>'}
     ${store.outfits.length ? `<div class="field retro-field">
@@ -372,7 +372,7 @@ function dayDetail(store, ds) {
           <option value="">اختار طقم</option>
           ${store.outfits.map((o) => `<option value="${esc(o.id)}" ${S.retroOutfitId === o.id ? 'selected' : ''}>${esc(o.name)} · ${esc(wLabel(store, o.world ?? o.worldId))}</option>`).join('')}
         </select>
-        <button class="btn btn-primary" data-act="retro">سجّله</button>
+        <button type="button" class="btn btn-primary" data-act="retro">سجّله</button>
       </div>
       <p class="hint">التسجيل بأثر رجعي بيحدّث كل الإحصائيات فورًا.</p>
     </div>` : '<p class="hint">احفظ طقم الأول عشان تقدر تسجله في أي يوم من هنا.</p>'}

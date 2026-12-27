@@ -893,3 +893,12 @@ body.sheet-open .toast-host { bottom: auto;
   .overflow-menu { animation: fade-in 140ms ease-out both; }
   .ticket-head:active { transform: none; }
 }
+
+/* v12 tap integrity: leaving overlays never swallow the next tap;
+   decorative art never becomes the tap target; toast clears action bars. */
+.sheet-wrap.closing, .toast.closing { pointer-events: none; }
+.anim-wrap, .garment-art, .icon, .nav-indicator { pointer-events: none; }
+body:has(.action-bar) .toast-host {
+  bottom: calc(var(--nav-h) + 108px + env(safe-area-inset-bottom)); }
+body.sheet-open .toast-host {
+  bottom: auto; top: calc(var(--header-h) + 12px + env(safe-area-inset-top)); }

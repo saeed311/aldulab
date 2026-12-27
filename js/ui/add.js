@@ -250,7 +250,7 @@ export async function render(root, store, nav, params = {}) {
           colorName: res?.colorName || res?.color?.name || res?.dominant?.name || '',
           secondaryColors: res?.secondaryColors || res?.colors?.slice(1, 3) || [],
           name: res?.suggestedName || res?.nameSuggestion || '',
-          world: null, category: null, subcategory: '',
+          world: params.world || null, category: null, subcategory: '',
           season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
         });
       } catch {
@@ -312,7 +312,7 @@ export async function render(root, store, nav, params = {}) {
     root.querySelector('#btn-manual')?.addEventListener('click', () => {
       drafts = [{
         photo: null, previewUrl: null, colorHex: '#888888', colorName: '',
-        secondaryColors: [], name: '', world: null, category: null, subcategory: '',
+        secondaryColors: [], name: '', world: params.world || null, category: null, subcategory: '',
         season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
       }];
       idx = 0; draw();
@@ -390,15 +390,11 @@ export async function render(root, store, nav, params = {}) {
     const d = drafts[idx];
     const { act, id } = btn.dataset;
     if (act === 'cancel') {
-      if (drafts.length > 1 || (d && (d.world || d.category))) {
-        const ok = await store.confirm({
-          title: 'تلغي الإضافة؟', body: 'المراجعة اللي عملتها هتضيع ومش هيتحفظ حاجة.',
-          confirmLabel: 'أيوه، إلغاء', cancelLabel: 'كمّل مراجعة',
-        });
-        if (!ok) return;
-      }
+      /* v12: إلغاء means cancel — ONE tap, immediately. The old confirm
+         sheet («أيوه، إلغاء» / «كمّل مراجعة») made cancel feel broken. */
       drafts.forEach((x) => x.previewUrl && URL.revokeObjectURL(x.previewUrl));
       drafts = []; nav.back('today');
+      store.toast('اتلغت الإضافة، ما اتحفظش حاجة');
       return;
     }
     if (!d) return;
