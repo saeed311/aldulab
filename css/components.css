@@ -160,7 +160,7 @@
 
 /* Sticky action bar: directly above bottom nav, safe-area aware,
    full-bleed to the page edges. One primary (+ one secondary). */
-.action-bar { position: sticky; z-index: 20;
+.action-bar { position: sticky; z-index: 20; pointer-events: none;
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
   margin-inline: calc(-1 * var(--page-inset));
   margin-block-start: var(--section-gap);
@@ -173,7 +173,8 @@
 .action-bar-row .btn-primary, .action-bar-row .btn-accent { flex: 1 1 auto; }
 .action-bar .btn-secondary, .action-bar .btn-outline,
 .action-bar-row .btn-secondary, .action-bar-row .btn-outline { flex: 0 1 auto; }
-.action-bar-note { flex: 1 1 100%; font-size: var(--text-small);
+.action-bar :is(button, a, input, select, textarea, label) { pointer-events: auto; }
+.action-bar-note { pointer-events: none; flex: 1 1 100%; font-size: var(--text-small);
   color: var(--muted); text-align: center; }
 @media (min-width: 768px) {
   .action-bar { bottom: 0; }
@@ -477,7 +478,8 @@ button.list-row:active, a.list-row:active { transform: scale(.98); }
 .sheet-wrap.closing .sheet-backdrop { animation: fade-out var(--dur-sheet-out) var(--ease-in) both; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
-@keyframes sheet-in { from { transform: translateY(56px); opacity: .5; } }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: .5; } }
+.sheet-wrap.opening .sheet-backdrop { pointer-events: none; }
 @keyframes sheet-out { to { transform: translateY(72px); opacity: 0; } }
 .sheet-handle { width: 44px; height: 5px; border-radius: var(--radius-pill);
   background: var(--border-strong); margin: 0 auto var(--space-3); opacity: .6; }
@@ -495,9 +497,13 @@ button.list-row:active, a.list-row:active { transform: scale(.98); }
   bottom: calc(var(--nav-h) + var(--space-3) + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: var(--space-2);
   pointer-events: none; }
+/* Toast/banner sit ABOVE the FAB instead of hiding it: hiding the +
+   for 4.2s made taps land on the bottom nav (felt broken). */
+body:not(.fab-off) .toast-host, body:not(.fab-off) .update-banner {
+  bottom: calc(var(--nav-h) + 88px + env(safe-area-inset-bottom)); }
 body.sheet-open .toast-host { bottom: auto;
   top: calc(var(--header-h) + 12px + env(safe-area-inset-top)); }
-.toast, .toast-card { pointer-events: auto; display: flex; align-items: center;
+.toast, .toast-card { pointer-events: none; display: flex; align-items: center;
   gap: var(--gap-row); max-width: 520px; width: 100%; margin-inline: auto;
   min-height: 56px; padding: var(--space-2) var(--space-4);
   background: var(--ink); color: var(--bg);
@@ -507,7 +513,8 @@ body.sheet-open .toast-host { bottom: auto;
   animation: toast-out var(--dur-toast-out) var(--ease-in) both; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(10px); } }
-.toast-msg { flex: 1 1 auto; min-width: 0; line-height: 1.5; }
+.toast-msg { pointer-events: none; flex: 1 1 auto; min-width: 0; line-height: 1.5; }
+.toast :is(button, a) { pointer-events: auto; }
 .toast-action { flex: 0 0 auto; min-height: var(--touch);
   padding-inline: var(--space-3); font-weight: 700; color: var(--accent-bright);
   border-radius: var(--radius-field);
@@ -902,3 +909,26 @@ body:has(.action-bar) .toast-host {
   bottom: calc(var(--nav-h) + 108px + env(safe-area-inset-bottom)); }
 body.sheet-open .toast-host {
   bottom: auto; top: calc(var(--header-h) + 12px + env(safe-area-inset-top)); }
+
+/* ---------- Update banner (main.js PWA update flow, v13) ---------- */
+.update-banner { pointer-events: none; position: fixed; z-index: 65; inset-inline: var(--page-inset);
+  bottom: calc(var(--nav-h) + var(--space-3) + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: var(--gap-row);
+  max-width: 520px; margin-inline: auto; min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--ink); color: var(--bg);
+  border-radius: var(--radius-field); box-shadow: var(--shadow-lg);
+  animation: toast-in var(--dur-toast-in) var(--ease-out); }
+.update-banner :is(button, a) { pointer-events: auto; }
+.update-banner-msg { pointer-events: none; flex: 1 1 auto; min-width: 0; line-height: 1.5; font-weight: 600; }
+.update-banner-btn { flex: 0 0 auto; min-height: var(--touch);
+  padding-inline: var(--space-4); font-weight: 700;
+  background: var(--accent-bright); color: var(--on-accent, #1A1405);
+  border-radius: var(--radius-field);
+  transition: transform var(--dur-press) var(--ease-out); }
+.update-banner-btn:active { transform: scale(.98); }
+.update-banner-close { flex: 0 0 auto; width: var(--touch); height: var(--touch);
+  display: grid; place-items: center; border-radius: var(--radius-pill);
+  color: var(--bg); font-size: 20px; line-height: 1;
+  transition: transform var(--dur-press) var(--ease-out); }
+.update-banner-close:active { transform: scale(.98); }

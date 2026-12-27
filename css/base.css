@@ -142,7 +142,7 @@ body.onboarding .screen { padding-block-end: var(--space-6); }
               opacity var(--dur-state) var(--ease-out); }
 .fab .icon { width: 28px; height: 28px; }
 .fab:active { transform: scale(.98); }
-body.fab-off .fab, body.fab-hidden .fab, body.toast-up .fab {
+body.fab-off .fab, body.fab-hidden .fab {
   transform: translateY(96px); opacity: 0; pointer-events: none; }
 /* A sticky action bar (builder save, wardrobe bulk) owns the bottom:
    the FAB never sits on it. */
@@ -254,3 +254,12 @@ html[data-route="pop"]::view-transition-new(screen) {
 /* v12: view-transition snapshots must never intercept taps. */
 ::view-transition, ::view-transition-group(*),
 ::view-transition-old(*), ::view-transition-new(*) { pointer-events: none; }
+
+/* Sticky bottom bars (nav + action bar + toast) must never cover the
+   control a tap/scroll is aiming at: every interactive element keeps
+   clear space below it when scrolled into view. */
+button, input, select, textarea, label.choice-row, .field, .chip,
+.segmented-option, .list-row, .tile {
+  scroll-margin-bottom: calc(var(--nav-h) + 150px + env(safe-area-inset-bottom));
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}

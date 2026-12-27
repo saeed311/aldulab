@@ -96,6 +96,11 @@ export async function render(root, store, nav, params = {}) {
         <li class="tip-row">${icon('shield-check')}<span>الصورة بتتصغّر ويتاخد لونها على موبايلك بس، من غير حساب ومن غير ما تطلع بره الجهاز.</span></li>
       </ul>
       <div id="add-status" aria-live="polite"></div>
+      <div class="action-bar">
+        <div class="action-bar-row row">
+          <button type="button" class="btn btn-tertiary btn-ghost" data-act="cancel-picker">إلغاء</button>
+        </div>
+      </div>
     </section>`;
   }
 
@@ -389,6 +394,7 @@ export async function render(root, store, nav, params = {}) {
     if (!btn) return;
     const d = drafts[idx];
     const { act, id } = btn.dataset;
+    if (act === 'cancel-picker') { nav.back('today'); return; }
     if (act === 'cancel') {
       /* v12: إلغاء means cancel — ONE tap, immediately. The old confirm
          sheet («أيوه، إلغاء» / «كمّل مراجعة») made cancel feel broken. */

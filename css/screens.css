@@ -77,7 +77,7 @@
 
 /* Add: stage preview -> 3 choice rows -> tips. Manual fields task order,
    labels above, sticky save, round uniform swatches, segmented formality. */
-.add-stage { aspect-ratio: 4 / 3; max-height: 300px; width: 100%;
+.add-stage { aspect-ratio: 4 / 3; max-height: min(300px, 30dvh); width: 100%;
   border: 1px solid var(--border); border-radius: var(--radius-card);
   background: var(--surface); display: grid; place-items: center;
   overflow: hidden; text-align: center; padding: var(--space-4);

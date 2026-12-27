@@ -11,6 +11,7 @@ import * as repo from '../data/repo.js';
 import * as backupMod from '../data/backup.js';
 import * as suggestMod from '../domain/suggest.js';
 import * as defsMod from '../domain/definitions.js';
+import { APP_VERSION_LABEL } from '../version.js';
 
 const esc = common.esc || ((v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -149,7 +150,8 @@ function drawHub(root, store, nav) {
         </button>`).join('')}
       </div>
     </section>`).join('')}
-    <p class="hint">كل اللي هنا بيتعدل ويرجع، وملابسك وسجل لبسها مش بيتمسحوا بتغيير أي إعداد.</p>`;
+    <p class="hint">كل اللي هنا بيتعدل ويرجع، وملابسك وسجل لبسها مش بيتمسحوا بتغيير أي إعداد.</p>
+    <p class="hint" data-app-version>الدولاب · ${APP_VERSION_LABEL}</p>`;
   wireNav(root, store, nav);
 }
 
@@ -1572,7 +1574,7 @@ function drawAbout(root, store, nav) {
       <h2 class="section-title">التراخيص</h2>
       <p class="muted">الخطوط IBM Plex Sans Arabic وLemonada وRakkas بترخيص SIL Open Font License،
       والأيقونات من عائلة Phosphor بترخيص MIT. ملفات التراخيص محفوظة مع خطوط التطبيق.</p>
-      <p class="muted small">الإصدار 1.0 · يعمل دون اتصال بعد أول تحميل</p>
+      <p class="muted small" data-app-version>${APP_VERSION_LABEL} · يعمل دون اتصال بعد أول تحميل · التحديثات توصلك تلقائيًا</p>
     </section>`;
   wireNav(root, store, nav);
 }

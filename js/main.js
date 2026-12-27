@@ -237,7 +237,10 @@ const store = {
     const host = document.getElementById('sheet-host');
     const opener = document.activeElement;
     const wrap = document.createElement('div');
-    wrap.className = 'sheet-wrap';
+    wrap.className = 'sheet-wrap opening';
+    // Backdrop must not swallow/close on a fast tap aimed at a sheet
+    // row still sliding in (340ms sheet-in animation).
+    setTimeout(() => wrap.classList.remove('opening'), 360);
     wrap.innerHTML = `
       <div class="sheet-backdrop"></div>
       <section class="sheet" role="dialog" aria-modal="true">
@@ -510,7 +513,72 @@ fabBtn.addEventListener('click', () => {
 
 export { store, nav };
 
-// PWA: offline shell (secure contexts only; file:// simply skips)
+// ---------- PWA update delivery (v13) ----------
+// Before v13 the worker never skipWaiting()ed, nothing ever called
+// registration.update(), and fetch was cache-first — so the installed
+// app kept serving the old broken build indefinitely («نفس الاخطاء»).
+// Now: check for updates on load/focus/visibility, apply a waiting or
+// newly installed worker immediately, reload once when control changes,
+// and show a dismissible Arabic banner while it happens. The new worker
+// also skipWaiting()s itself, so this is belt and braces.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  let reloading = false;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // First-ever install also fires this (via clients.claim) — only
+    // reload when an OLD worker was replaced, and only once.
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+
+  const showUpdateBanner = (apply) => {
+    if (document.querySelector('.update-banner')) return;
+    const bar = document.createElement('div');
+    bar.className = 'update-banner';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = `
+      <span class="update-banner-msg">في تحديث جديد للدولاب</span>
+      <button type="button" class="update-banner-btn">حدّث دلوقتي</button>
+      <button type="button" class="update-banner-close" aria-label="إخفاء">×</button>`;
+    bar.querySelector('.update-banner-btn').addEventListener('click', () => {
+      bar.querySelector('.update-banner-msg').textContent = 'بنحدّث… ثواني';
+      apply();
+    });
+    bar.querySelector('.update-banner-close').addEventListener('click', () => bar.remove());
+    document.body.appendChild(bar);
+  };
+
+  const wireRegistration = (reg) => {
+    const applyWaiting = () => reg.waiting?.postMessage({ type: 'SKIP_WAITING' });
+    if (reg.waiting && navigator.serviceWorker.controller) {
+      showUpdateBanner(applyWaiting);
+      applyWaiting(); // auto-apply; banner explains the reload
+    }
+    reg.addEventListener('updatefound', () => {
+      const worker = reg.installing;
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner(applyWaiting);
+          applyWaiting();
+        }
+      });
+    });
+    const check = () => reg.update().catch(() => {});
+    check();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+    window.addEventListener('focus', check);
+    setInterval(check, 60 * 60 * 1000); // hourly while open
+  };
+
+  window.addEventListener('load', () => {
+    // updateViaCache:'none' — update checks always hit the network for
+    // sw.js, never the HTTP cache (GitHub Pages max-age=600).
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(wireRegistration)
+      .catch(() => {});
+  });
 }
