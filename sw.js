@@ -1,7 +1,7 @@
 /* «الدولاب» service worker: precache the shell, cache-first same-origin.
    User data and photos live in IndexedDB only, never in HTTP cache.
    Bump VERSION on every release; old caches are deleted on activate. */
-const VERSION = 'aldulab-v3';
+const VERSION = 'aldulab-v4';
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest',
   './css/tokens.css', './css/base.css', './css/components.css', './css/screens.css',
@@ -13,9 +13,6 @@ const PRECACHE = [
   './js/domain/suggest.js',
   './js/data/db.js', './js/data/repo.js', './js/data/photos.js', './js/data/backup.js',
   './assets/icons.svg', './assets/icon.svg', './assets/icon-maskable.svg',
-  './assets/icon-192.png', './assets/icon-512.png',
-  './assets/icon-maskable-192.png', './assets/icon-maskable-512.png',
-  './assets/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
