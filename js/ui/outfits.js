@@ -67,8 +67,8 @@ function isAvailable(store, item) {
   return itemStatus(item) === 'clean';
 }
 function tile(item, cls = '') {
-  const html = safe(() => itemTile(item), null);
-  if (typeof html === 'string' && html) return html;
+  // Art only: itemTile() is a <button>; nesting it inside another button
+  // makes the browser split them and collapses the strip (overhaul P0).
   const hex = /^#[0-9a-f]{6}$/i.test(item.colorHex || '') ? item.colorHex : '#8a8f98';
   if (item.photoId) return `<img class="piece ${cls}" data-photo="${esc(item.photoId)}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:${hex}">`;
   return `<span class="piece-art">${common.garmentArt(item)}</span>`;
@@ -194,7 +194,7 @@ function outfitCard(store, o, st) {
       ${missing ? `<span class="badge">ناقص ${missing} قطعة اتحذفت</span>` : ''}
     </button>
     <div class="piece-row" style="display:flex;gap:12px;overflow-x:auto;padding-block:8px">
-      ${items.map((i) => `<span style="flex:0 0 72px">${tile(i)}<span class="small" style="display:block;text-align:center">${esc(i.name)}</span></span>`).join('')}
+      ${items.map((i) => `<span style="flex:0 0 72px">${tile(i)}<span class="small piece-name">${esc(i.name)}</span></span>`).join('')}
     </div>
     <div class="row" style="flex-wrap:wrap;gap:12px">
       <button class="btn btn-primary" data-act="wear" data-id="${esc(o.id)}" style="min-height:48px">لبسته النهاردة</button>
@@ -520,10 +520,10 @@ function roleRow(store, role) {
     <div class="row" style="justify-content:space-between;align-items:center;gap:12px">
       <h2 class="section-title">${esc(roleLabel(store, role))}${required ? ' (مطلوب)' : ' (اختياري)'}</h2>
       <div class="row" style="gap:12px">
-        <button class="btn btn-outline" data-step="-1" data-role="${esc(role)}" aria-label="القطعة السابقة في ${esc(roleLabel(store, role))}" style="min-width:48px;min-height:48px">${safe(() => icon('caret-right'), 'السابق')}</button>
-        <button class="btn btn-outline" data-step="1" data-role="${esc(role)}" aria-label="القطعة التالية في ${esc(roleLabel(store, role))}" style="min-width:48px;min-height:48px">${safe(() => icon('caret-left'), 'التالي')}</button>
+        <button class="btn btn-outline" data-step="-1" data-role="${esc(role)}" aria-label="القطعة السابقة في ${esc(roleLabel(store, role))}" style="width:48px;height:48px;padding:0;flex:0 0 auto">${safe(() => icon('caret-right'), 'السابق')}</button>
+        <button class="btn btn-outline" data-step="1" data-role="${esc(role)}" aria-label="القطعة التالية في ${esc(roleLabel(store, role))}" style="width:48px;height:48px;padding:0;flex:0 0 auto">${safe(() => icon('caret-left'), 'التالي')}</button>
         <button class="btn ${locked ? 'btn-primary' : 'btn-outline'}" data-lock="${esc(role)}" aria-pressed="${locked}" style="min-height:48px">
-          ${safe(() => icon(locked ? 'lock-simple' : 'lock-open'), '')} ${locked ? 'مقفل' : 'اقفل'}</button>
+          ${safe(() => icon(locked ? 'lock-simple' : 'lock-simple-open'), '')} ${locked ? 'مقفل' : 'اقفل'}</button>
       </div>
     </div>
     <div class="piece-row" data-row="${esc(role)}" tabindex="0" aria-label="قطع ${esc(roleLabel(store, role))}، مرّر أو اختار"
@@ -534,7 +534,7 @@ function roleRow(store, role) {
           aria-label="${esc(i.name)}${selected ? '، مختارة' : ''}"
           style="flex:0 0 112px;scroll-snap-align:center;min-height:48px;background:none;color:inherit;cursor:pointer;border-radius:16px;border:${selected ? '3px solid currentColor' : '1px solid transparent'};padding:6px">
           ${tile(i)}
-          <span class="small" style="display:block;text-align:center;margin-top:6px">${esc(i.name)}</span>
+          <span class="small piece-name">${esc(i.name)}</span>
           ${badge(store, i)}
         </button>`;
       }).join('')}

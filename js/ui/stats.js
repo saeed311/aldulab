@@ -47,8 +47,8 @@ function fmtDate(ds) {
   return `${d} ${MONTHS[m - 1] || ''} ${y}`;
 }
 function tile(item) {
-  const html = safe(() => itemTile(item), null);
-  if (typeof html === 'string' && html) return html;
+  // Art only: itemTile() is a <button>; nesting it inside another button
+  // makes the browser split them and collapses the strip (overhaul P0).
   const hex = /^#[0-9a-f]{6}$/i.test(item.colorHex || '') ? item.colorHex : '#8a8f98';
   if (item.photoId) return `<img class="piece" data-photo="${esc(item.photoId)}" alt="" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:${hex}">`;
   return `<span class="piece-art">${common.garmentArt(item)}</span>`;
@@ -164,7 +164,7 @@ function statCard(value, label, definition) {
 
 function itemRow(store, s, sub, action = '') {
   return `<div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
-    <button class="row grow" data-open="${esc(s.item.id)}" style="align-items:center;gap:12px;min-height:48px;background:none;border:0;color:inherit;cursor:pointer;text-align:start"
+    <button class="row grow" style="min-width:0" data-open="${esc(s.item.id)}" style="align-items:center;gap:12px;min-height:48px;background:none;border:0;color:inherit;cursor:pointer;text-align:start"
       aria-label="افتح ${esc(s.item.name)}">
       <span style="flex:0 0 48px">${tile(s.item)}</span>
       <span class="grow"><strong>${esc(s.item.name)}</strong><br>
@@ -185,10 +185,10 @@ function neglectedByWorld(store, neglected) {
         ? `لم تُلبس أبدًا · عندك من ${s.daysSince} يوم`
         : `ما اتلبستش من ${s.daysSince} يوم · آخر مرة ${fmtDate(s.last)}`;
       const action = st === 'clean'
-        ? `<button class="btn btn-primary" data-build="${esc(s.item.id)}" style="min-height:48px">ابنِ حولها</button>`
+        ? `<button class="btn btn-primary" data-build="${esc(s.item.id)}" style="min-height:48px;flex:0 0 auto">ابنِ حولها</button>`
         : st === 'stored'
-          ? `<button class="btn btn-outline" data-restore="${esc(s.item.id)}" style="min-height:48px">رجّعها من التخزين</button>`
-          : `<button class="btn btn-outline" data-fix="${esc(s.item.id)}" style="min-height:48px">عالج حالتها</button>`;
+          ? `<button class="btn btn-outline" data-restore="${esc(s.item.id)}" style="min-height:48px;flex:0 0 auto">رجّعها من التخزين</button>`
+          : `<button class="btn btn-outline" data-fix="${esc(s.item.id)}" style="min-height:48px;flex:0 0 auto">عالج حالتها</button>`;
       return itemRow(store, s, sub + (s.ratio >= 2 ? ' · منسية من زمان' : ''), action);
     }).join('')}`).join('');
 }

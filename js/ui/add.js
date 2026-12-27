@@ -83,6 +83,12 @@ export async function render(root, store, nav, params = {}) {
         <button type="button" class="btn btn-outline" id="btn-manual" style="min-height:60px">إضافة يدوية من غير صورة</button>
       </div>
       <p class="hint" style="margin-top:12px">الصورة بتتصغّر ويتاخد لونها على موبايلك بس، من غير ما تطلع بره الجهاز ومن غير حساب. اللون والاسم اقتراح من عيّنة الصورة، وانت اللي بتأكد العالم والفئة بلمسة.</p>
+      <div class="card" style="margin-top:16px">
+        <h3 class="section-title" style="margin-top:0">عشان اللون يطلع مظبوط</h3>
+        <div class="tip-row">${icon('sun')} إضاءة نهار وخلفية سادة، والقطعة تملأ الصورة.</div>
+        <div class="tip-row">${icon('palette')} اللون والاسم اقتراح من الصورة، وتقدر تعدّلهم وتختار أيقونة بلونك قبل الحفظ.</div>
+        <div class="tip-row">${icon('image-square')} من المعرض تقدر تضيف حتى ${MAX_BATCH} صورة مرة واحدة وتراجعهم دفعة واحدة.</div>
+      </div>
       <div id="add-status" aria-live="polite"></div>
     </section>`;
   }

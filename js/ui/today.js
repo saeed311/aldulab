@@ -115,8 +115,8 @@ export async function render(root, store, nav, params = {}) {
           : common.garmentArt(item)}</span>
       </button>
       <div class="small" style="margin-top:6px">${esc(ROLE_LABEL[role] || role || '')}</div>
-      <div>${esc(item.name)} ${locked ? `<span aria-label="مقفولة">${icon('lock-simple') || '🔒'}</span>` : ''}</div>
-      <div class="row" style="justify-content:center;gap:4px;margin-top:4px;flex-wrap:nowrap">
+      <div class="today-piece-name">${esc(item.name)} ${locked ? `<span aria-label="مقفولة">${icon('lock-simple')}</span>` : ''}</div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:nowrap">
         <button type="button" class="btn btn-outline small" data-act="lock" data-id="${esc(item.id)}" style="min-height:48px;flex:1;min-width:0;padding-inline:4px">${locked ? 'فك القفل' : 'اقفلها'}</button>
         <button type="button" class="btn btn-outline small" data-act="swap" data-id="${esc(item.id)}" data-role="${esc(role || '')}" style="min-height:48px;flex:1;min-width:0;padding-inline:4px" ${locked ? 'disabled' : ''}>بدّل</button>
       </div>
@@ -232,11 +232,11 @@ export async function render(root, store, nav, params = {}) {
       <p class="muted small" style="margin:4px 0 8px">${esc(dateLabel)}</p>
       ${chips(worlds, state.world, 'world')}
       <div class="row" style="gap:12px;align-items:center;margin-top:2px">
-        <span class="small muted" style="flex:0 0 auto;font-weight:700">الجو</span>
+        <span class="small muted" style="flex:0 0 56px;font-weight:700">الجو</span>
         <div class="grow" style="min-width:0">${chips(WEATHERS, state.weather, 'weather')}</div>
       </div>
       <div class="row" style="gap:12px;align-items:center">
-        <span class="small muted" style="flex:0 0 auto;font-weight:700">المناسبة</span>
+        <span class="small muted" style="flex:0 0 56px;font-weight:700">المناسبة</span>
         <div class="grow" style="min-width:0">${chips(defs.occasions, state.occasion, 'occasion')}</div>
       </div>
       <div style="height:12px"></div>

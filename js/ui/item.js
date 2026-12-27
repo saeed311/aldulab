@@ -114,7 +114,7 @@ export async function render(root, store, nav, params = {}) {
         : common.garmentArt(item, 'garment-art-lg')}
       <h2 class="display-title" style="margin:14px 0 4px">${esc(item.name)}</h2>
       <p class="muted" style="margin:0">
-        ${esc(worldLabel(wid(item)))} · ${esc(catLabel(cid(item)))}${item.subcategory ? ' · ' + esc(item.subcategory) : ''}
+        ${esc(worldLabel(wid(item)))} · ${esc(catLabel(cid(item)))}${item.subcategory ? ' · ' + esc(/[\u0600-\u06FF]/.test(item.subcategory) ? item.subcategory : garmentIconLabel(item.subcategory)) : ''}
         · <span style="display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;background:${esc(item.colorHex || '#ccc')};border:1px solid var(--border,#ddd)"></span>
         ${esc(item.colorName || '')}
         ${sid(item) !== 'clean' ? ' · ' + statusBadge(sid(item), store) : ''}
@@ -123,7 +123,9 @@ export async function render(root, store, nav, params = {}) {
       ${item.statusUntil && sid(item) === 'washing'
         ? `<p class="hint">في الغسيل وترجع نظيفة ${new Date(item.statusUntil).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</p>` : ''}
 
-      <div class="card" style="margin-top:16px">
+      <button type="button" class="btn btn-accent" data-act="pick-icon"
+        style="min-height:52px;width:100%;margin-top:14px">${icon('palette')} غيّر أيقونة القطعة أو لونها</button>
+      <div class="card" id="visual-card" style="margin-top:16px;scroll-margin-top:96px">
         <h3 class="section-title" style="margin-top:0">الصورة والأيقونة</h3>
         <p class="muted small" style="margin-top:0">${item.photoId
           ? 'المعروضة دلوقتي صورتك للقطعة. تقدر تغيّرها أو تشيلها وترجع للأيقونة.'

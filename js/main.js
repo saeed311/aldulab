@@ -86,6 +86,14 @@ const store = {
     if (store.settings.accent) {
       document.documentElement.style.setProperty('--accent', store.settings.accent);
       document.documentElement.style.setProperty('--primary', store.settings.accent);
+      // Text on the accent must pass AA in BOTH themes: pick ink or white
+      // by real contrast (dark on-primary on teal was 3.34:1 — overhaul P0).
+      const lum = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0;
+        const v = parseInt(m[1], 16); const f = (c) => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); };
+        return .2126 * f(v >> 16 & 255) + .7152 * f(v >> 8 & 255) + .0722 * f(v & 255); };
+      const L = lum(store.settings.accent);
+      const onAccent = (1.05 / (L + .05)) >= ((L + .05) / .07) ? '#FFFFFF' : '#1B1836';
+      document.documentElement.style.setProperty('--on-primary', onAccent);
     }
     document.documentElement.lang = 'ar';
     document.documentElement.dir = 'rtl';

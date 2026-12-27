@@ -17,7 +17,7 @@ const uid = () => (crypto?.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-
 const clone = (v) => JSON.parse(JSON.stringify(v ?? null));
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const ROLE_LABEL = { top: 'علوي', bottom: 'سفلي', one: 'قطعة واحدة', outer: 'طبقة خارجية', shoes: 'حذاء', inner_top: 'داخلي علوي', inner_bottom: 'داخلي سفلي', socks: 'شراب', accessory: 'إكسسوار' };
-const ICON_CHOICES = ['t-shirt', 'pants', 'jacket', 'sneaker', 'coat-hanger', 'watch', 'briefcase', 'house', 'shield-check', 'wind', 'tag', 'palette', 'sun', 'moon', 'star', 'heart', 'check-circle', 'drop', 'arrows-clockwise', 'scissors', 'swap', 'archive', 'archive-box', 'circle', 'stack', 'chart-bar', 'bell', 'database', 'sliders-horizontal', 'gear-six'];
+const ICON_CHOICES = ['t-shirt', 'pants', 'sneaker', 'coat-hanger', 'watch', 'briefcase', 'house', 'shield-check', 'wind', 'tag', 'palette', 'sun', 'moon', 'heart', 'check-circle', 'drop', 'arrows-clockwise', 'scissors', 'swap', 'archive', 'stack', 'chart-bar', 'bell', 'sliders-horizontal', 'gear-six', 'sunglasses', 'baseball-cap', 'backpack', 'sparkle', 'ruler', 'needle'];
 
 const SECTIONS = [
   ['worlds', 'العوالم'], ['categories', 'الفئات'], ['colors', 'الألوان'],
@@ -107,10 +107,10 @@ function drawHub(root, store, nav) {
   const rows = [
     ['appearance', 'palette', 'المظهر', `الثيم ${{ light: 'فاتح', dark: 'داكن', system: 'حسب النظام' }[store.settings.theme] || 'فاتح'} ولون التمييز`],
     ['rotation', 'arrows-clockwise', 'التدوير والتذكير', 'فترات الإهمال وقوة منع التكرار والتذكير الصباحي'],
-    ['rules', 'prohibition', 'قواعدي', `${arr(store.rules).length} قاعدة شخصية شغالة على الاقتراح`],
+    ['rules', 'shield-check', 'قواعدي', `${arr(store.rules).length} قاعدة شخصية شغالة على الاقتراح`],
     ['flex', 'sliders-horizontal', 'خصّص الدولاب', `العوالم والفئات والألوان والحالات والحقول والقوالب (${defCount} تعريف)`],
     ['weights', 'chart-bar', 'أوزان الاقتراح', 'إنقاذ المنسي ومنع التكرار والألوان والسياق وتفضيلاتك'],
-    ['backup', 'database', 'النسخ الاحتياطي', `آخر نسخة: ${fmtWhen(store.settings.lastBackupAt)}`],
+    ['backup', 'archive', 'النسخ الاحتياطي', `آخر نسخة: ${fmtWhen(store.settings.lastBackupAt)}`],
     ['about', 'info', 'عن التطبيق', 'حدود الأتمتة بصدق والتراخيص والإصدار'],
   ];
   root.innerHTML = `
@@ -238,14 +238,14 @@ function drawRotation(root, store, nav) {
       <div class="list-row row" style="align-items:center;min-height:48px">
         <span class="grow">${esc(w.name)}</span>
         <button class="switch" data-enabled="${esc(w.id)}" role="switch" aria-checked="${enabled.includes(w.id)}"
-          aria-label="إظهار عالم ${esc(w.name)} في شاشة اليوم" style="min-width:48px;min-height:48px">${enabled.includes(w.id) ? 'مفعّل' : 'موقوف'}</button>
+          aria-label="إظهار عالم ${esc(w.name)} في شاشة اليوم"></button>
       </div>`).join('')}
 
     <h2 class="section-title">التذكير الصباحي</h2>
     <div class="list-row row" style="align-items:center;gap:12px;min-height:48px">
       <span class="grow">فكّرني بطقم النهاردة</span>
       <button class="switch" data-act="reminder-toggle" role="switch" aria-checked="${!!reminder}"
-        aria-label="تفعيل التذكير الصباحي" style="min-width:48px;min-height:48px">${reminder ? 'مفعّل' : 'موقوف'}</button>
+        aria-label="تفعيل التذكير الصباحي"></button>
     </div>
     ${reminder ? `<div class="field">
       <label for="reminder-time">وقت التذكير</label>
@@ -566,7 +566,7 @@ function drawRules(root, store, nav) {
       </div>
       <div class="list-row row" style="align-items:center;min-height:48px">
         <span class="grow">مفعّلة</span>
-        <button class="switch" data-act="rule-enabled" role="switch" aria-checked="${d.enabled}" aria-label="القاعدة مفعّلة" style="min-width:48px;min-height:48px">${d.enabled ? 'مفعّلة' : 'موقوفة'}</button>
+        <button class="switch" data-act="rule-enabled" role="switch" aria-checked="${d.enabled}" aria-label="القاعدة مفعّلة"></button>
       </div>
       <div class="row" style="gap:12px;flex-wrap:wrap;margin-top:8px">
         <button class="btn btn-primary" data-act="rule-save" style="min-height:48px">${d.id ? 'احفظ التعديل' : 'ضيف القاعدة'}</button>
@@ -581,7 +581,7 @@ function drawRules(root, store, nav) {
         <p style="margin:0"><strong>${esc(ruleSentence(store, r))}</strong></p>
         <p class="muted small">أولوية ${esc(r.priority ?? 3)}${scopeWorlds.length ? ` · في ${scopeWorlds.map((w) => esc(defName(store, 'worlds', w))).join('، ')} بس` : ' · في كل العوالم'}${enabled ? '' : ' · موقوفة'}</p>
         <div class="row" style="gap:12px;flex-wrap:wrap">
-          <button class="switch" data-rule-toggle="${esc(r.id)}" role="switch" aria-checked="${enabled}" aria-label="تفعيل القاعدة" style="min-width:48px;min-height:48px">${enabled ? 'مفعّلة' : 'موقوفة'}</button>
+          <button class="switch" data-rule-toggle="${esc(r.id)}" role="switch" aria-checked="${enabled}" aria-label="تفعيل القاعدة"></button>
           <button class="btn btn-outline" data-rule-up="${esc(r.id)}" aria-label="ارفع أولوية القاعدة" style="min-width:48px;min-height:48px">${safe(() => icon('caret-up'), 'أعلى')}</button>
           <button class="btn btn-outline" data-rule-down="${esc(r.id)}" aria-label="انزل بأولوية القاعدة" style="min-width:48px;min-height:48px">${safe(() => icon('caret-down'), 'أقل')}</button>
           <button class="btn btn-outline" data-rule-edit="${esc(r.id)}" style="min-height:48px">عدّل</button>
@@ -903,7 +903,7 @@ function editorHtml(store, section) {
     ${options.map(([v, l]) => `<option value="${esc(v)}" ${String(value) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const toggle = (key, value, label) => `<div class="list-row row" style="align-items:center;min-height:48px">
     <span class="grow">${label}</span>
-    <button class="switch" data-draft-toggle="${key}" role="switch" aria-checked="${!!value}" aria-label="${esc(label)}" style="min-width:48px;min-height:48px">${value ? 'مفعّل' : 'موقوف'}</button></div>`;
+    <button class="switch" data-draft-toggle="${key}" role="switch" aria-checked="${!!value}" aria-label="${esc(label)}"></button></div>`;
 
   let extra = '';
   if (section === 'worlds') {

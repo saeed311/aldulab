@@ -158,7 +158,7 @@ export function itemTile(item, { photoIds = null, defs = null } = {}) {
       ${garmentArt(item)}
       ${hasPhoto ? `<img data-photo="${esc(photoId)}" alt="${esc(name)}${item?.colorName ? '، ' + esc(item.colorName) : ''}" loading="lazy">` : ''}
     </span>
-    <span class="tile-name">${color ? `<span class="color-dot" style="background:${esc(color)}" aria-hidden="true"></span>` : ''}<span class="tile-name-text">${esc(name)}</span></span>
+    <span class="tile-name"><span class="tile-name-text">${esc(name)}</span></span>
     ${badge || neglected ? `<span class="row" style="gap:10px;flex-wrap:wrap">${badge}${neglected}</span>` : ''}
   </button>`;
 }
