@@ -121,5 +121,5 @@
 
 /* QA pass fixes: header icon buttons square, content clears FAB/nav */
 .app-header .btn { flex: 0 0 52px; width: 52px; padding: 0; }
-#screen-root, .screen { padding-bottom: 132px; }
+#screen-root, .screen { padding-bottom: calc(var(--nav-h) + 64px + env(safe-area-inset-bottom)); }
 .piece .btn { white-space: nowrap; padding-inline: 8px; }

@@ -227,3 +227,28 @@ img, svg { max-width: 100%; }
 .nav-tab[aria-current="page"] .icon .icon,
 .nav-tab[aria-current="page"] > .icon > svg { width: 24px; height: 24px; padding: 0;
   background: none; outline: none; border-radius: 0; }
+
+/* 13th pass (real-phone report: fixed bottom bar too cramped): taller bar,
+   bigger glyphs, 8px icon-to-label gap, unified pill size active/inactive,
+   hook clear of the pill, real gaps between destinations, safe-area room. */
+.bottom-nav { padding-inline: 8px; gap: 6px; box-shadow: 0 -6px 20px rgb(37 34 77 / .06); }
+.bottom-nav::before { top: 9px; inset-inline: 20px; }
+.bottom-nav-inner { gap: 6px; min-height: var(--nav-h); }
+.nav-item, .nav-tab { gap: 8px !important; min-height: var(--nav-h) !important;
+  padding: 14px 2px 9px !important; justify-content: flex-start; }
+.nav-item::before, .nav-tab::before { top: 5px; width: 12px; height: 9px; border-width: 3px; }
+.nav-pill, .nav-tab > .icon { width: min(66px, calc(100% - 10px)); height: 40px; padding: 0; }
+.nav-item .icon, .nav-tab > .icon > svg,
+.nav-tab[aria-current="page"] .icon .icon,
+.nav-tab[aria-current="page"] > .icon > svg { width: 27px; height: 27px; padding: 0;
+  background: none; outline: none; border-radius: 0; }
+.nav-tab[aria-current="page"] > .icon { width: min(66px, calc(100% - 10px)); height: 40px; }
+.nav-item, .nav-tab .small { font-size: .85rem; line-height: 1.55; }
+.nav-tab .small { padding-block-end: 2px; white-space: nowrap; }
+#toast-host { bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom)) !important; }
+@media (min-width: 768px) {
+  .app-shell { padding-inline-start: 104px; }
+  .bottom-nav { width: 104px; padding-inline: 10px; gap: 10px; }
+  .bottom-nav .nav-tab, .nav-item { min-height: 96px !important; }
+  #screen-root { padding-bottom: var(--space-6) !important; }
+}

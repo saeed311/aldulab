@@ -152,7 +152,7 @@ export async function render(root, store, nav, params = {}) {
       </div>` : '';
 
     const bulkBar = state.bulk ? `
-      <div class="card" style="position:sticky;bottom:76px;z-index:10">
+      <div class="card" style="position:sticky;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));z-index:10">
         <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
           <strong class="grow">محدد ${state.selected.size} قطعة</strong>
           <button type="button" class="btn btn-outline" data-act="bulk-edit" style="min-height:48px" ${state.selected.size ? '' : 'disabled'}>عدّل المحدد</button>
