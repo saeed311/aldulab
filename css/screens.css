@@ -1,0 +1,125 @@
+/* «الدولاب» screen layouts. Structure only: components.css owns the parts.
+   Phone single column, tablet rail + wider grid, desktop max 1200px. */
+
+/* Onboarding / first run: one promise, one action, transparent ANIM-01. */
+.onboarding { display: flex; flex-direction: column; align-items: center;
+  text-align: center; gap: var(--space-4); padding-block: var(--space-6);
+  max-width: 480px; margin-inline: auto; }
+.onboarding p { color: var(--muted); max-width: 36ch; }
+.onboarding .btn { width: 100%; }
+
+/* Today: suggestion label-card is the hero, reason line under the pieces. */
+.today-head { display: flex; align-items: baseline; gap: var(--space-3);
+  flex-wrap: wrap; margin-block-end: var(--space-3); }
+.today-reason { display: flex; gap: var(--space-2); align-items: flex-start;
+  background: var(--accent-soft); color: var(--ink);
+  border-radius: var(--radius-field); padding: var(--space-3);
+  font-size: var(--text-small); line-height: 1.6; }
+.today-reason .icon { color: var(--accent); margin-block-start: 2px; }
+.today-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);
+  margin-block-start: var(--space-4); }
+.today-actions .btn-primary { grid-column: 1 / -1; }
+.world-switch { display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 4px; background: var(--surface-2); border-radius: var(--radius-pill);
+  padding: 4px; margin-block-end: var(--space-4); }
+.world-switch button { min-height: var(--touch); border-radius: var(--radius-pill);
+  font-weight: 600; font-size: var(--text-small); color: var(--muted);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.world-switch button.active { background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow); outline: 1.5px dashed var(--accent); outline-offset: -5px; }
+
+/* Wardrobe: sticky filter stack under the topbar, grid below. */
+.wardrobe-tools { position: sticky; top: calc(60px + 14px + env(safe-area-inset-top));
+  z-index: 20; background: var(--bg); padding-block: var(--space-2);
+  display: flex; flex-direction: column; gap: var(--space-2); }
+.wardrobe-count { color: var(--muted); font-size: var(--text-small); }
+
+/* Item detail: photo first on phone, two columns on desktop. */
+.item-detail { display: flex; flex-direction: column; gap: var(--space-4); }
+.item-photo { aspect-ratio: 3 / 4; max-height: 62dvh; width: 100%;
+  border-radius: var(--radius-card); overflow: hidden; background: var(--surface-2);
+  border: 1px solid var(--border); display: grid; place-items: center; }
+.item-photo img { width: 100%; height: 100%; object-fit: cover; }
+.fact-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.fact { background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-field); padding: var(--space-3); }
+.fact-label { color: var(--muted); font-size: var(--text-badge); font-weight: 700; }
+.fact-value { font-weight: 600; line-height: 1.5; }
+@media (min-width: 1024px) {
+  .item-detail { display: grid; grid-template-columns: minmax(320px, 460px) 1fr;
+    align-items: start; gap: var(--space-6); }
+}
+
+/* Add / review: photo stage with dashed tailor frame, fields below. */
+.add-stage { aspect-ratio: 3 / 4; max-height: 54dvh; width: 100%;
+  border: 2px dashed var(--border-strong); border-radius: var(--radius-card);
+  background: var(--surface); display: grid; place-items: center;
+  overflow: hidden; text-align: center; padding: var(--space-4); }
+.add-stage img { width: 100%; height: 100%; object-fit: cover; }
+.add-choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);
+  margin-block-start: var(--space-4); }
+.review-batch { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+@media (min-width: 768px) { .review-batch { grid-template-columns: repeat(4, 1fr); } }
+.swatch-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.swatch { width: var(--touch); height: var(--touch); border-radius: var(--radius-pill);
+  border: 2px solid var(--border-strong); display: grid; place-items: center; }
+.swatch.active { outline: 2.5px dashed var(--accent); outline-offset: 3px; }
+
+/* Outfits: saved list rows with mini piece strip; builder snap rows. */
+.outfit-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.outfit-strip { display: flex; gap: var(--space-2); }
+.outfit-strip .tile-photo { width: 64px; flex: 0 0 64px; }
+.builder-row { margin-block-end: var(--space-5); }
+.builder-row-head { display: flex; align-items: center; gap: var(--space-2);
+  margin-block-end: var(--space-2); }
+.builder-row-head .section-title { margin: 0; flex: 1 1 auto; }
+.builder-nav { display: flex; gap: var(--space-2); }
+.builder-nav .btn { min-width: var(--touch); padding-inline: var(--space-3); }
+.score-line { display: flex; align-items: center; gap: var(--space-3);
+  font-weight: 700; }
+.score-line .bar-track { flex: 1 1 auto; }
+
+/* Stats + calendar */
+.stats-hero { text-align: center; padding-block: var(--space-4); }
+.calendar-head { display: flex; align-items: center; gap: var(--space-2);
+  margin-block-end: var(--space-3); }
+.calendar-head .section-title { margin: 0; flex: 1 1 auto; text-align: center; }
+.calendar-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+  text-align: center; color: var(--muted); font-size: var(--text-badge);
+  font-weight: 700; margin-block-end: 6px; }
+.neglected-row { display: flex; align-items: center; gap: var(--space-3);
+  min-height: 64px; padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border); }
+.neglected-row:last-child { border-block-end: 0; }
+.neglected-row .tile-photo { width: 48px; flex: 0 0 48px; }
+
+/* Settings + customization center */
+.settings-group { margin-block-end: var(--space-5); }
+.theme-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); }
+.theme-choice { min-height: 76px; border-radius: var(--radius-card);
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; font-weight: 600; font-size: var(--text-small); }
+.theme-choice.active { border-color: var(--accent);
+  outline: 1.5px dashed var(--accent); outline-offset: -6px; }
+.definition-row { display: flex; align-items: center; gap: var(--space-3);
+  min-height: 56px; padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border); }
+.definition-row:last-child { border-block-end: 0; }
+.drag-handle { width: var(--touch); height: var(--touch); display: grid;
+  place-items: center; color: var(--muted); touch-action: none; cursor: grab; }
+.dragging { box-shadow: var(--shadow-lg); background: var(--surface);
+  border-radius: var(--radius-field); position: relative; z-index: 5; }
+
+/* Landscape phone: keep actions reachable, shrink hero art. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .onboarding { padding-block: var(--space-3); }
+  .anim-wrap svg { width: 140px; }
+  .item-photo { max-height: 80dvh; }
+}
+
+/* QA pass fixes: header icon buttons square, content clears FAB/nav */
+.app-header .btn { flex: 0 0 52px; width: 52px; padding: 0; }
+#screen-root, .screen { padding-bottom: 132px; }
+.piece .btn { white-space: nowrap; }
