@@ -44,13 +44,13 @@ appEl.innerHTML = `
     <button type="button" class="btn btn-outline" id="hdr-settings" aria-label="الإعدادات" style="min-width:48px;min-height:48px">${icon('gear-six') || 'الإعدادات'}</button>
   </header>
   <div id="morning-banner"></div>
-  <main id="screen-root" style="padding:0 16px calc(var(--nav-h) + 64px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto"></main>
+  <main id="screen-root" style="padding:0 16px calc(var(--nav-h) + 40px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto"></main>
   <button type="button" id="fab" class="btn btn-primary" aria-label="ضيف قطعة"
     style="position:fixed;inset-inline-start:16px;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;z-index:30;font-size:28px;line-height:1">+</button>
   <nav class="bottom-nav" aria-label="التنقل الرئيسي">
     ${[['today', 'اليوم', 'sun'], ['wardrobe', 'الدولاب', 'coat-hanger'], ['outfits', 'الأطقم', 'stack'], ['stats', 'الإحصائيات', 'chart-bar']]
       .map(([s, label, ic]) => `<button type="button" class="nav-tab grow" data-screen="${s}" aria-label="${label}"
-        style="min-height:var(--nav-h);background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;font:inherit;color:inherit">
+        style="min-height:var(--nav-h);background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;font:inherit;color:inherit">
         <span class="icon" aria-hidden="true">${icon(ic)}</span><span class="small">${label}</span></button>`).join('')}
   </nav>
   <div id="sheet-host"></div>
