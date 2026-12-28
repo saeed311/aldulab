@@ -7,7 +7,7 @@
    navigations are network-first so the shell is never stale online,
    and static assets are stale-while-revalidate inside the versioned
    cache. Offline still works from the precached shell. */
-const VERSION = 'aldulab-v13';
+const VERSION = 'aldulab-v14';
 const PRECACHE = [
   './', './index.html', './manifest.webmanifest',
   './css/tokens.css', './css/base.css', './css/components.css',
@@ -18,7 +18,7 @@ const PRECACHE = [
   './js/ui/outfits.js', './js/ui/stats.js', './js/ui/settings.js',
   './js/ui/icon-picker.js', './js/domain/colors.js', './js/domain/definitions.js',
   './js/domain/rotation.js', './js/domain/rules.js', './js/domain/suggest.js',
-  './js/domain/garment-icons.js', './js/data/db.js', './js/data/repo.js',
+  './js/domain/garment-icons.js', './js/domain/organize.js', './js/data/db.js', './js/data/repo.js',
   './js/data/photos.js', './js/data/backup.js', './assets/icons.svg',
   './assets/icon.svg', './assets/icon-maskable.svg',
 ];

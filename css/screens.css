@@ -206,3 +206,33 @@
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .flush, .section-title-flush { margin-block-start: 0; }
 .stats-nudge { display: flex; gap: var(--space-3); align-items: center; }
+
+/* v14: أقسام الأدوار في الدولاب + شريط اكتمال النهاردة */
+.wardrobe-view-toggle { margin-block-start: var(--space-2); }
+.role-section { margin-block-end: var(--space-4); }
+.role-section-head { display: flex; align-items: center; gap: var(--gap-icon, 12px);
+  width: 100%; min-height: var(--touch, 48px); padding: var(--space-2) var(--space-1);
+  background: none; border: 0; border-bottom: 2px solid var(--border);
+  color: var(--ink); text-align: start; cursor: pointer; }
+.role-section-title { font-family: var(--font-display, inherit);
+  font-size: var(--text-title, 1.25rem); line-height: 1.6; }
+.role-section-chevron { margin-inline-start: auto; display: inline-flex;
+  transition: transform var(--dur-state, 220ms) var(--ease-out, ease); }
+.role-section-chevron.is-closed { transform: rotate(-90deg); }
+.completeness-strip { display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-2); margin-block-end: var(--space-3);
+  padding: var(--space-2) var(--space-3); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--radius-field, 12px);
+  font-size: var(--text-small); }
+.completeness-title { font-weight: 700; }
+.completeness-role { padding: 2px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); }
+.completeness-role.is-low { background: var(--warn-soft); color: var(--ink); }
+.completeness-role.is-missing { background: var(--danger-soft); color: var(--ink);
+  border-color: var(--danger); font-weight: 700; }
+.completeness-warn { color: var(--danger); font-weight: 700; }
+/* v14: «ناقصك إيه؟» والمكررات في الإحصائيات */
+.gap-world { margin-block-end: var(--space-3); }
+.gap-world-head { display: flex; align-items: center; gap: var(--gap-icon, 12px);
+  margin-block-end: var(--space-2); }
+.gap-roles { display: flex; flex-wrap: wrap; gap: var(--space-2); }

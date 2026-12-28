@@ -9,6 +9,7 @@
 import * as repo from '../data/repo.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
+import { groupByRole, completenessFor } from '../domain/organize.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -66,6 +67,14 @@ export async function render(root, store, nav, params = {}) {
     sort: 'least',
     bulk: false,
     selected: new Set(),
+    // v14: عرض مجمّع حسب الدور (علوي/سفلي/…) أو شبكة واحدة، والأقسام
+    // المطوية — تفضيل محفوظ في الإعدادات ويرجع زي ما سابه.
+    viewMode: store.settings.wardrobeView?.mode === 'grid' ? 'grid' : 'grouped',
+    collapsed: new Set(store.settings.wardrobeView?.collapsed || []),
+  };
+  const persistView = () => {
+    store.settings.wardrobeView = { mode: state.viewMode, collapsed: [...state.collapsed] };
+    repo.saveSetting?.('wardrobeView', store.settings.wardrobeView).catch(() => {});
   };
 
   const wearCount = (id) => store.wearLog.reduce((n, w) => n + ((w.itemIds || []).includes(id) ? 1 : 0), 0);
@@ -137,9 +146,39 @@ export async function render(root, store, nav, params = {}) {
         : `<div class="empty-state"><div class="anim-wrap">${anim(animId)}</div>
              <p>${state.world === 'all' ? 'الدولاب لسه فاضي.' : 'ما فيش قطع هنا لسه.'}</p>
              <button type="button" class="btn btn-primary" data-act="add">ضيف قطعة</button></div>`;
+    } else if (state.viewMode === 'grouped') {
+      const sections = groupByRole(list, {
+        defs: store.settings.definitions, wearLog: store.wearLog,
+        today: store.today, settings: store.settings,
+      });
+      grid = sections.map((s) => {
+        const closed = state.collapsed.has(s.role);
+        return `<section class="role-section" aria-label="${esc(s.label)}">
+          <button type="button" class="role-section-head" data-act="toggle-section" data-id="${esc(s.role)}"
+            aria-expanded="${!closed}">
+            <span class="role-section-title">${esc(s.label)}</span>
+            <span class="badge num">${s.count} قطعة</span>
+            ${s.neglectedCount ? `<span class="badge badge-warn num">${s.neglectedCount} منسية</span>` : ''}
+            <span class="role-section-chevron${closed ? ' is-closed' : ''}" aria-hidden="true">${icon('caret-down')}</span>
+          </button>
+          ${closed ? '' : `<div class="grid-items grid-stagger">${s.items.map(tileHtml).join('')}</div>`}
+        </section>`;
+      }).join('');
     } else {
       grid = `<div class="grid-items grid-stagger">${list.map(tileHtml).join('')}</div>`;
     }
+
+    // اكتمال النهاردة: نظيف متاح لكل دور مطلوب في العالم المعروض
+    // (الخروج افتراضيًا لما العرض «الكل») — بصراحة لو دور ناقص.
+    const compWorld = worlds.some((w) => w.id === state.world) ? state.world : 'outing';
+    const comp = store.items.length
+      ? completenessFor(store.items, compWorld, { defs: store.settings.definitions }) : null;
+    const compStrip = comp ? `<div class="completeness-strip" role="status"
+        aria-label="النظيف المتاح النهاردة في عالم ${esc(comp.worldLabel)}">
+        <span class="completeness-title">نظيف النهاردة · ${esc(comp.worldLabel)}:</span>
+        ${comp.roles.map((r) => `<span class="completeness-role${r.level === 'missing' ? ' is-missing' : r.level === 'low' ? ' is-low' : ''}">${esc(r.label)} <span class="num">${r.clean}</span></span>`).join('')}
+        ${comp.canDress ? '' : '<span class="completeness-warn">مش هيتبني طقم كامل دلوقتي</span>'}
+      </div>` : '';
 
     const washBar = (state.status === 'needs_wash' || state.status === 'washing') ? `
       <div class="wash-bar">
@@ -181,7 +220,12 @@ export async function render(root, store, nav, params = {}) {
         <button type="button" class="btn btn-secondary toolbar-btn" data-act="${state.bulk ? 'bulk-off' : 'bulk-on'}"
           aria-pressed="${state.bulk}">${state.bulk ? 'إلغاء التحديد' : 'تحديد'}</button>
       </div>
+      <div class="segmented segmented-2 wardrobe-view-toggle" role="group" aria-label="طريقة عرض الدولاب">
+        <button type="button" data-act="view-grouped" aria-pressed="${state.viewMode === 'grouped'}">مجمّع حسب النوع</button>
+        <button type="button" data-act="view-grid" aria-pressed="${state.viewMode === 'grid'}">شبكة واحدة</button>
+      </div>
       <p class="wardrobe-count num">${list.length} قطعة${state.sort === 'least' ? '، الأقل لبسًا الأول' : ''}</p>
+      ${compStrip}
       ${active.length ? `<div class="active-filters" aria-label="الفلاتر الشغالة">
         ${active.map(([act, label]) => `<button type="button" class="chip" data-act="clear-${act}" aria-label="شيل فلتر ${esc(label)}">${esc(label)} ${icon('x')}</button>`).join('')}
       </div>` : ''}
@@ -340,7 +384,13 @@ export async function render(root, store, nav, params = {}) {
       return;
     }
     const { act, id } = btn.dataset;
-    if (act === 'filters') filterSheet();
+    if (act === 'view-grouped' || act === 'view-grid') {
+      state.viewMode = act === 'view-grid' ? 'grid' : 'grouped';
+      persistView(); draw(true);
+    } else if (act === 'toggle-section') {
+      state.collapsed.has(id) ? state.collapsed.delete(id) : state.collapsed.add(id);
+      persistView(); draw(true);
+    } else if (act === 'filters') filterSheet();
     else if (act === 'clear-world') { state.world = 'all'; draw(); }
     else if (act === 'clear-cat') { state.category = 'all'; draw(); }
     else if (act === 'clear-status') { state.status = 'all'; draw(); }

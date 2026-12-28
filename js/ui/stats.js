@@ -5,6 +5,7 @@
 import * as common from './common.js';
 import * as animMod from './anim.js';
 import * as repo from '../data/repo.js';
+import { gapAnalysis, findDuplicates } from '../domain/organize.js';
 
 const esc = common.esc || ((v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -93,6 +94,37 @@ function sectionHead(title, count = null) {
     count == null ? '' : `<span class="badge num">${count}</span>`}</div>`;
 }
 
+// v14 «ناقصك إيه؟»: نظيف متاح لكل دور مطلوب في كل عالم، بصراحة.
+function gapsHtml(store) {
+  const gaps = gapAnalysis(store.items, { defs: defs(store) });
+  if (!gaps.length) return '';
+  const levelText = (r) => r.level === 'missing'
+    ? (r.total ? `ما فيش ${r.label} نظيف دلوقتي (${r.total} موجودة بس مش نظيفة)` : `ما عندكش ${r.label} أصلًا`)
+    : r.level === 'low' ? `${r.label} نظيف واحد بس — لو اتوسخ هتقف` : '';
+  return `${sectionHead('ناقصك إيه؟')}
+  <div class="card">
+    ${gaps.map((g) => `<div class="gap-world">
+      <div class="gap-world-head"><strong>${esc(g.worldLabel)}</strong>
+        ${g.canDress
+          ? '<span class="badge">يتبني طقم كامل النهاردة</span>'
+          : '<span class="badge badge-warn">مش هيتبني طقم كامل دلوقتي</span>'}</div>
+      <div class="gap-roles">${g.roles.map((r) => `<span class="completeness-role${r.level === 'missing' ? ' is-missing' : r.level === 'low' ? ' is-low' : ''}">${esc(r.label)} نظيف <span class="num">${r.clean}</span> من <span class="num">${r.total}</span></span>`).join('')}</div>
+      ${g.gaps.map((r) => `<p class="muted small">${esc(levelText(r))}</p>`).join('')}
+    </div>`).join('')}
+  </div>`;
+}
+
+// v14 مكررات محتملة: تلميح لطيف، ممكن تكون نسخ مقصودة للتدوير.
+function duplicatesHtml(store) {
+  const dups = findDuplicates(store.items, { defs: defs(store) });
+  if (!dups.length) return '';
+  return `${sectionHead('قطع شبه بعضها', dups.length)}
+  <p class="muted small">نفس النوع واللون واسم قريب — لو مقصودة للتدوير سيبها، ولو زيادة فكّر تأرشف واحدة.</p>
+  ${dups.map((d) => `<div class="group-card row-list">
+    ${d.items.map((i) => itemRow(store, { item: i }, `${d.roleLabel} · ${d.colorName || 'نفس اللون'}`)).join('')}
+  </div>`).join('')}`;
+}
+
 function draw(root, store, nav) {
   if (!store.items.length) {
     root.innerHTML = `
@@ -165,6 +197,8 @@ function draw(root, store, nav) {
       ? `<div class="group-card row-list">${cpw.map((s) => itemRow(store, s, `${s.costPerWear.toFixed(0)} جنيه للبسة · سعرها ${s.item.price} واتلبست ${s.count} ${s.count === 1 ? 'مرة' : 'مرات'}`)).join('')}</div>`
       : '<div class="card"><p class="muted">ضيف سعر قطعة وسجل لبسها، وهنا هتشوف تكلفة اللبسة الواحدة.</p></div>'}
 
+    ${gapsHtml(store)}
+    ${duplicatesHtml(store)}
     ${repeatWarnings(store)}
     ${distribution(store, active, 'توزيع الفئات', (s) => cLabel(store, cid(s.item)))}
     ${distribution(store, active, 'توزيع العوالم', (s) => wLabel(store, wid(s.item)))}
