@@ -98,6 +98,7 @@ export function defaultDefinitions() {
           ['home_galabeya', 'جلابية بيت', { icon: 'galabeya' }],
           ['robe', 'روب', { icon: 'robe' }],
           ['tracksuit', 'ترنج كامل', { icon: 'tracksuit' }],
+          ['jumpsuit', 'جمبسوت', { icon: 'jumpsuit' }],
         ]),
       },
       {
@@ -143,6 +144,7 @@ export function defaultDefinitions() {
           ['socks_short', 'شراب قصير', { role: 'socks', icon: 'socks' }],
           ['socks_long', 'شراب طويل', { role: 'socks', icon: 'socks' }],
           ['socks_sport', 'شراب رياضي', { role: 'socks', icon: 'socks' }],
+          ['sports_bra', 'حمالة رياضية', { role: 'inner_top', icon: 'sports_bra' }],
         ]),
       },
       {
@@ -150,7 +152,10 @@ export function defaultDefinitions() {
         subs: subs([
           ['cap', 'كاب', { icon: 'cap' }],
           ['beanie', 'آيس كاب', { icon: 'beanie' }],
+          ['bucket_hat', 'كاب دلو', { icon: 'bucket_hat' }],
           ['scarf', 'شال / كوفية', { icon: 'scarf' }],
+          ['tarha', 'طرحة / حجاب', { icon: 'tarha' }],
+          ['apron', 'مريلة', { icon: 'apron' }],
           ['gloves', 'جوانتي', { icon: 'gloves' }],
           ['belt', 'حزام', { icon: 'belt' }],
           ['tie', 'كرافتة', { icon: 'tie' }],

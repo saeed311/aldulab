@@ -10,6 +10,8 @@ import * as repo from '../data/repo.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
 import { groupByRole, completenessFor } from '../domain/organize.js';
+import { listOf, labelOf } from './defs.js';
+import { canonicalStatus, statusMeta } from '../domain/status.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -19,7 +21,7 @@ const statusBadge = common.statusBadge || ((s) => `<span class="badge">${esc(s)}
 
 const wid = (i) => i.worldId || i.world;
 const cid = (i) => i.categoryId || i.category;
-const sid = (i) => i.statusId || i.status;
+const sid = (i) => canonicalStatus(i.statusId || i.status);
 
 export const normalizeAr = (s) => String(s ?? '')
   .replace(/[ً-ٰٟ]/g, '')        // tashkeel
@@ -35,11 +37,6 @@ const CATS_FALLBACK = [
   { id: 'outer', label: 'جواكت' }, { id: 'shoes', label: 'كوتشيز وأحذية' },
   { id: 'inner', label: 'داخلي' }, { id: 'accessory', label: 'إكسسوار' },
 ];
-const STATUSES = [
-  { id: 'clean', label: 'نظيفة' }, { id: 'needs_wash', label: 'يحتاج غسيل' },
-  { id: 'washing', label: 'في الغسيل' }, { id: 'repair', label: 'إصلاح' },
-  { id: 'lent', label: 'مُعارة' }, { id: 'stored', label: 'مخزّنة' }, { id: 'archived', label: 'مؤرشفة' },
-];
 const SEASONS = [{ id: 'summer', label: 'صيفي' }, { id: 'winter', label: 'شتوي' }, { id: 'all', label: 'طوال السنة' }];
 const SORTS = [
   { id: 'least', label: 'الأقل لبسًا' }, { id: 'never', label: 'لم يُلبس أبدًا' },
@@ -48,13 +45,14 @@ const SORTS = [
 // ANIM per empty category/world (plan §4 table)
 const EMPTY_ANIM = { top: 'ANIM-02', outer: 'ANIM-03', shoes: 'ANIM-04', sport: 'ANIM-05', home: 'ANIM-06', inner: 'ANIM-07' };
 
-function defList(store, kind, fallback) {
-  const d = store.settings.definitions || store.definitions || {};
-  const arr = Array.isArray(d) ? d.filter((x) => x.kind === kind) : (d[kind] || d[kind + 's'] || []);
-  const norm = (arr || []).filter((x) => x && !x.archived)
-    .map((x) => ({ id: x.id, label: x.labelAr || x.label || x.name || x.id }));
-  return norm.length ? norm : fallback;
-}
+/* v15: كل القوائم من ui/defs.js — نفس المصدر اللي بتقرأ منه كل الشاشات. */
+const defList = (store, kind, fallback) => {
+  const list = listOf(store, kind);
+  return list.length ? list.map((x) => ({ id: x.id, label: x.label })) : fallback;
+};
+const statusesForStore = (store) => listOf(store, 'statuses').map((x) => ({
+  id: canonicalStatus(x.id), label: x.label, icon: x.icon, available: x.available,
+}));
 
 export async function render(root, store, nav, params = {}) {
   const worlds = defList(store, 'world', WORLDS_FALLBACK);
@@ -133,9 +131,12 @@ export async function render(root, store, nav, params = {}) {
     </button>`;
   }
 
-  function draw(keepScroll = false) {
+  function draw(keepScroll = false, animate = false) {
     const y = window.scrollY;
     const list = filtered();
+    /* v17: الـstagger لشاشة أول مرة بس — كل بحث/فلتر ياخد fade خفيف
+       بدل ما يعيد تثبيت الصفحة 6 مرات ورا بعض. */
+    const gcls = animate ? 'grid-stagger' : 'fade-swap';
 
     let grid;
     if (!list.length) {
@@ -161,11 +162,11 @@ export async function render(root, store, nav, params = {}) {
             ${s.neglectedCount ? `<span class="badge badge-warn num">${s.neglectedCount} منسية</span>` : ''}
             <span class="role-section-chevron${closed ? ' is-closed' : ''}" aria-hidden="true">${icon('caret-down')}</span>
           </button>
-          ${closed ? '' : `<div class="grid-items grid-stagger">${s.items.map(tileHtml).join('')}</div>`}
+          ${closed ? '' : `<div class="grid-items ${gcls}">${s.items.map(tileHtml).join('')}</div>`}
         </section>`;
       }).join('');
     } else {
-      grid = `<div class="grid-items grid-stagger">${list.map(tileHtml).join('')}</div>`;
+      grid = `<div class="grid-items ${gcls}">${list.map(tileHtml).join('')}</div>`;
     }
 
     // اكتمال النهاردة: نظيف متاح لكل دور مطلوب في العالم المعروض
@@ -200,7 +201,8 @@ export async function render(root, store, nav, params = {}) {
       : state.world === 'shoes' ? 'الكوتشيز' : state.world === 'outer' ? 'الجواكت'
       : worlds.find((w) => w.id === state.world)?.label;
     const catLabel = state.category === 'all' ? null : cats.find((c) => c.id === state.category)?.label;
-    const statusLabel = state.status === 'all' ? null : STATUSES.find((x) => x.id === state.status)?.label;
+    const statusLabel = state.status === 'all' ? null
+      : statusesForStore(store).find((x) => x.id === state.status)?.label || statusMeta(state.status).label;
     const active = [['world', worldLabel], ['cat', catLabel], ['status', statusLabel]].filter(([, l]) => l);
     root.innerHTML = `
       <div class="search-field">
@@ -275,7 +277,8 @@ export async function render(root, store, nav, params = {}) {
         ...cats.map((c) => chip('cat', c.id, c.label, state.category,
           countFor((i) => cid(i) === c.id && (state.world === 'all' || wid(i) === state.world))))].join(''))}
       ${group('الحالة', [chip('status', 'all', 'كل الحالات', state.status),
-        ...STATUSES.map((x) => chip('status', x.id, x.label, state.status, countFor((i) => sid(i) === x.id)))].join(''))}
+        ...statusesForStore(store).filter((x) => x.id !== 'clean').map((x) => chip('status', x.id, x.label, state.status, countFor((i) => sid(i) === x.id))),
+        chip('status', 'clean', 'نظيفة', state.status, countFor((i) => sid(i) === 'clean'))].join(''))}
       <div class="sheet-footer">
         <button type="button" class="btn btn-primary" data-apply>اعرض <span class="num">${filtered().length}</span> قطعة</button>
         <button type="button" class="btn btn-tertiary" data-clear>مسح الكل</button>
@@ -447,5 +450,5 @@ export async function render(root, store, nav, params = {}) {
     }
   });
 
-  draw();
+  draw(false, true);
 }

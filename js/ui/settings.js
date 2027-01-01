@@ -395,7 +395,7 @@ function drawBackup(root, store, nav) {
         <button type="button" class="btn btn-primary" data-act="export">${safe(() => icon('download-simple'), '')} صدّر نسخة</button>
         <label class="btn btn-outline btn-file" for="import-file">
           ${safe(() => icon('upload-simple'), '')} استورد نسخة</label>
-        <input type="file" id="import-file" accept="application/json,.json" hidden>
+        <input type="file" id="import-file" accept="application/json,.json" class="sr-only">
       </div>
       <div class="field">
         <label for="backup-reminder">فكّرني بالنسخ كل</label>
@@ -464,14 +464,19 @@ function drawBackup(root, store, nav) {
     if (!file) return;
     try {
       const text = await file.text();
-      let parsed = safe(() => backupMod.parseBackup?.(text), null);
-      if (parsed && typeof parsed.then === 'function') parsed = await parsed;
-      if (!parsed) {
-        let obj;
-        try { obj = JSON.parse(text); } catch { throw new Error('الملف ده مش JSON صالح، شكله تالف أو مش نسخة دولاب'); }
-        parsed = safe(() => backupMod.parseBackup?.(obj), null);
+      /* v15 CRITICAL FIX: parseBackup must be allowed to FAIL. The old code
+         wrapped it in safe(), which swallowed the checksum/schema errors and
+         then fell back to the raw JSON — so a corrupted or tampered backup was
+         imported with no verification at all. Only a missing parser may fall
+         back to the raw object. */
+      let parsed = null;
+      if (backupMod.parseBackup) {
+        let payload = text;
+        try { payload = JSON.parse(text); } catch { payload = text; }
+        parsed = backupMod.parseBackup(payload); // throws its own Arabic reason
         if (parsed && typeof parsed.then === 'function') parsed = await parsed;
-        if (!parsed) parsed = obj;
+      } else {
+        parsed = JSON.parse(text);
       }
       const data = parsed.data || parsed;
       const counts = {
@@ -1216,7 +1221,20 @@ function wireEditor(root, store, nav, section) {
   }));
   root.querySelectorAll('[data-sub-delete]').forEach((b) => b.addEventListener('click', () => {
     readDraft();
-    d.subs.splice(Number(b.dataset.subDelete), 1);
+    const index = Number(b.dataset.subDelete);
+    const sub = d.subs[index];
+    if (!sub) return;
+    /* v15: حذف النوع من المسودة كان بيسيب القطع بنوع مش موجود في التعريفات
+       من غير أي إنذار. القطع بتخزّن اسم النوع نفسه، فبنمنع الحذف لو مستخدم
+       ونوجه للأرشفة (اللي بتحفظ النوع على القطع القائمة). */
+    const used = store.items.filter((it) => it.subcategory === sub.name || it.subcategory === sub.id).length;
+    if (used) {
+      S.msg = `«${sub.name}» مستخدم في ${used} قطعة. أرشفه بدل الحذف عشان القطع ما تفقدش نوعها، أو انقل القطع لنوع تاني الأول.`;
+      draw(root, store, nav);
+      return;
+    }
+    d.subs.splice(index, 1);
+    d.subs.forEach((s, k) => { s.sortOrder = k; });
     draw(root, store, nav);
   }));
   root.querySelector('[data-act="editor-cancel"]').addEventListener('click', () => {
@@ -1322,15 +1340,29 @@ async function applyDefinitionDelete(root, store, nav, section, entry, target) {
   store.items.forEach((item) => {
     const next = { ...item };
     let changed = false;
+    /* v15: كل حقل له مرآة (worldId/categoryId/statusId/seasonId/allowedWorldIds)
+       كانت بتفضل على القيمة القديمة بعد النقل، فالقطعة توصلها «عالم» جديد
+       و«worldId» قديم — وده اللي بيخلي الفلاتر والاقتراح يختلفوا على نفس القطعة. */
+    const mirror = (key, idKey, value) => {
+      if (item[key] === entry.id) { next[key] = value; changed = true; }
+      if (idKey && item[idKey] === entry.id) { next[idKey] = value; changed = true; }
+    };
     if (section === 'worlds' && target) {
-      if (item.world === entry.id) { next.world = target.id; changed = true; }
+      mirror('world', 'worldId', target.id);
       if (arr(item.allowedWorlds).includes(entry.id)) {
         next.allowedWorlds = [...new Set(item.allowedWorlds.map((w) => (w === entry.id ? target.id : w)))];
         changed = true;
       }
+      if (arr(item.allowedWorldIds).includes(entry.id)) {
+        next.allowedWorldIds = [...new Set(item.allowedWorldIds.map((w) => (w === entry.id ? target.id : w)))];
+        changed = true;
+      }
     }
-    if (section === 'categories' && target && item.category === entry.id) {
-      next.category = target.id; next.role = target.role || item.role; changed = true;
+    if (section === 'categories' && target) {
+      mirror('category', 'categoryId', target.id);
+      if (item.category === entry.id || item.categoryId === entry.id) {
+        next.role = target.role || item.role; changed = true;
+      }
     }
     if (section === 'colors' && target) {
       if (item.colorName === entry.name) { next.colorName = target.name; next.colorHex = target.hex; changed = true; }
@@ -1339,8 +1371,8 @@ async function applyDefinitionDelete(root, store, nav, section, entry, target) {
         changed = true;
       }
     }
-    if (section === 'seasons' && target && item.season === entry.id) { next.season = target.id; changed = true; }
-    if (section === 'statuses' && target && item.status === entry.id) { next.status = target.id; changed = true; }
+    if (section === 'seasons' && target) mirror('season', 'seasonId', target.id);
+    if (section === 'statuses' && target) mirror('status', 'statusId', target.id);
     if (section === 'formalityLabels' && target && String(Math.round(item.formality || 0)) === String(entry.id)) {
       next.formality = Number(target.id); changed = true;
     }

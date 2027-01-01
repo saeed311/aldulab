@@ -21,6 +21,8 @@ const sid = (i) => i.status ?? i.statusId ?? 'clean';
 const STATUS_AR = { clean: 'نظيفة', needs_wash: 'يحتاج غسيل', washing: 'في الغسيل', repair: 'في الإصلاح', lent: 'مُعارة', stored: 'مخزنة', archived: 'مؤرشفة' };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const WEEKDAYS = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+/* v17: الرأس بياخد الأسماء كاملة — قص أول 3 حروف كان بيدي «ال / الاث / الجم» */
+const WEEKDAYS_SHORT = ['سبت', 'أحد', 'اثن', 'ثلا', 'أرب', 'خمي', 'جمع'];
 
 const S = { monthOffset: 0, selectedDay: null, retroOutfitId: '' };
 
@@ -377,7 +379,7 @@ function calendarHtml(store) {
         <button type="button" class="icon-btn" data-cal="1" aria-label="الشهر اللي جاي" ${S.monthOffset >= 0 ? 'disabled' : ''}>${safe(() => icon('caret-left'), 'التالي')}</button>
       </div>
       <div class="calendar-weekdays" aria-hidden="true">
-        ${WEEKDAYS.map((d) => `<span>${d.slice(0, 3)}</span>`).join('')}
+        ${WEEKDAYS_SHORT.map((d) => `<span>${d}</span>`).join('')}
       </div>
       <div class="calendar-grid">${cells.join('')}</div>
     </div>

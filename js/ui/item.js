@@ -13,7 +13,11 @@ import * as photosMod from '../data/photos.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
 import { openIconPicker } from './icon-picker.js';
-import { defaultGarmentIcon, garmentIconLabel } from '../domain/garment-icons.js';
+import { openPatternPicker } from './pattern-picker.js';
+import { defaultGarmentIcon, garmentIconLabel, resolveGarmentIcon } from '../domain/garment-icons.js';
+import { patternOf, patternFields, patternLabel } from '../domain/patterns.js';
+import { listOf } from './defs.js';
+import { canonicalStatus } from '../domain/status.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -22,7 +26,7 @@ const statusBadge = common.statusBadge || ((s) => `<span class="badge">${esc(s)}
 
 const wid = (i) => i.worldId || i.world;
 const cid = (i) => i.categoryId || i.category;
-const sid = (i) => i.statusId || i.status;
+const sid = (i) => canonicalStatus(i.statusId || i.status);
 
 const WORLDS_FALLBACK = [
   { id: 'outing', label: 'خروج' }, { id: 'home', label: 'بيت' },
@@ -43,15 +47,13 @@ const STATUS_ACTIONS = [
   { id: 'stored', label: 'مخزّن للموسم' },
 ];
 
-function defList(store, kind, fallback) {
-  const d = store.settings.definitions || store.definitions || {};
-  const arr = Array.isArray(d) ? d.filter((x) => x.kind === kind) : (d[kind] || d[kind + 's'] || []);
-  const norm = (arr || []).filter((x) => x && !x.archived).map((x) => ({
-    id: x.id, label: x.labelAr || x.label || x.name || x.id,
-    payload: x.payload || x, raw: x,
-  }));
-  return norm.length ? norm : fallback;
-}
+/* v15: القوائم من ui/defs.js. الحالات تفضل ثابتة هنا لأن شاشة القطعة
+   بتعرض كل الحالات المتاحة للانتقال (مش الحالات النشطة بس). */
+const defList = (store, kind, fallback) => {
+  const list = listOf(store, kind);
+  if (!list.length) return fallback;
+  return list.map((x) => ({ id: x.id, label: x.label, icon: x.icon, raw: x.raw }));
+};
 function customFields(store, categoryId) {
   const d = store.settings.definitions || store.definitions || {};
   let fields = [];
@@ -142,29 +144,30 @@ export async function render(root, store, nav, params = {}) {
       <div class="fact-grid">
         ${fact('مرات اللبس', wears === 0 ? 'لم تُلبس أبدًا' : wears)}
         ${fact('آخر لبس', last ? (days === 0 ? 'النهاردة' : days === 1 ? 'إمبارح' : `من ${days} يوم`) : '—')}
-        ${fact('تكلفة اللبسة', costPerWear != null ? `${Math.round(costPerWear)} ج` : '—')}
-        ${fact('متوسط التدوير', avgGap != null ? `كل ${avgGap} يوم` : '—')}
+        ${costPerWear != null ? fact('تكلفة اللبسة', `${Math.round(costPerWear)} ج`) : ''}
+        ${avgGap != null ? fact('متوسط التدوير', `كل ${avgGap} يوم`) : ''}
       </div>
 
-      <div class="section-head"><h3 class="section-title">الصورة والأيقونة</h3></div>
+      <div class="section-head"><h3 class="section-title">شكل القطعة</h3></div>
       <p class="muted small visual-note">${item.photoId
         ? 'المعروضة دلوقتي صورتك للقطعة. تقدر تغيّرها أو تشيلها وترجع للأيقونة.'
         : item.iconId
-          ? `الأيقونة المختارة منك: «${esc(garmentIconLabel(item.iconId))}» بلون القطعة.`
-          : `الأيقونة الافتراضية حسب نوعها: «${esc(garmentIconLabel(defaultGarmentIcon(cid(item), item.subcategory)))}». اختار غيرها أو ارفع صورتك.`}</p>
+          ? `الأيقونة المختارة منك: «${esc(garmentIconLabel(item.iconId))}» بلون القطعة${patternOf(item) ? ` ونقشتها «${esc(patternLabel(patternOf(item).type))}»` : ''}.`
+          : `الأيقونة الافتراضية حسب نوعها: «${esc(garmentIconLabel(defaultGarmentIcon(cid(item), item.subcategory)))}»${patternOf(item) ? ` بنقشة «${esc(patternLabel(patternOf(item).type))}»` : ''}. اختار غيرها أو ارفع صورتك.`}</p>
       <div class="visual-actions" role="group" aria-label="الأيقونة والصورة واللون">
         <button type="button" class="btn btn-secondary" data-act="pick-icon">${icon('palette')} أيقونة</button>
+        <button type="button" class="btn btn-secondary" data-act="pick-pattern">${icon('grid-four')} ${patternOf(item) ? esc(patternLabel(patternOf(item).type)) : 'نقشة'}</button>
         <button type="button" class="btn btn-secondary" data-act="photo-menu" aria-expanded="false" aria-controls="photo-actions">${icon('camera')} صورة</button>
         <button type="button" class="btn btn-secondary" data-act="color">${icon('drop')} لون</button>
       </div>
       <div class="photo-actions" id="photo-actions" hidden>
         <label class="btn btn-tertiary file-btn">
           ${icon('camera')} ${item.photoId ? 'غيّر الصورة بالكاميرا' : 'صوّر القطعة'}
-          <input type="file" accept="image/*" capture="environment" id="photo-camera" hidden>
+          <input type="file" accept="image/*" capture="environment" id="photo-camera" class="sr-only">
         </label>
         <label class="btn btn-tertiary file-btn">
           ${icon('image-square')} ارفع صورة من عندك
-          <input type="file" accept="image/*" id="photo-gallery" hidden>
+          <input type="file" accept="image/*" id="photo-gallery" class="sr-only">
         </label>
         ${item.photoId
           ? '<button type="button" class="btn btn-tertiary" data-act="remove-photo">شيل الصورة وارجع للأيقونة</button>'
@@ -214,8 +217,13 @@ export async function render(root, store, nav, params = {}) {
       </div>
 
       <div class="stack-actions">
-        <button type="button" class="btn btn-secondary btn-block" data-act="duplicate">اعمل نسخة مطابقة منها</button>
-        ${archived ? '' : '<button type="button" class="btn btn-secondary btn-block" data-act="archive">أرشفها (تختفي من الاقتراحات ويبقى سجلها)</button>'}
+        <details class="edit-details">
+          <summary class="details-summary">إجراءات تانية: نسخة مطابقة وأرشفة</summary>
+          <div class="stack-actions">
+            <button type="button" class="btn btn-secondary btn-block" data-act="duplicate">اعمل نسخة مطابقة منها</button>
+            ${archived ? '' : '<button type="button" class="btn btn-secondary btn-block" data-act="archive">أرشفها (تختفي من الاقتراحات ويبقى سجلها)</button>'}
+          </div>
+        </details>
         <button type="button" class="btn btn-tertiary btn-danger btn-block delete-action" data-act="delete">${icon('trash')} احذف نهائيًا</button>
       </div>
     </section>`;
@@ -228,7 +236,9 @@ export async function render(root, store, nav, params = {}) {
     await repo.saveItem({ ...item, status, statusId: status, statusUntil, updatedAt: Date.now() });
     if (status === 'washing') {
       root.querySelector('#anim-slot').innerHTML = `<div class="anim-wrap anim-center">${anim('ANIM-08')}</div>`;
-      await new Promise((r) => setTimeout(r, 900));
+      /* v17: 900ms كانت بتحبس الشاشة بعد ما الورقة تقفل — حركة الـANIM-08
+         الكاملة بتتقري من غير ما تمنع تحديث الحالة والتوست. */
+      await new Promise((r) => setTimeout(r, 320));
     }
     await rerender();
     store.toast('اتغيّرت حالة القطعة', {
@@ -471,6 +481,16 @@ export async function render(root, store, nav, params = {}) {
           // التراجع بيرجع الأيقونة والصورة واللون.
           { iconId, photoId: iconId ? null : item.photoId, colorHex, colorName },
           iconId ? `بقت أيقونتها «${garmentIconLabel(iconId)}» بلون ${colorName}` : 'رجعت الأيقونة الافتراضية حسب النوع',
+        ),
+      });
+    } else if (act === 'pick-pattern') {
+      openPatternPicker(store, {
+        iconId: resolveGarmentIcon(item),
+        colorHex: item.colorHex,
+        pattern: patternOf(item),
+        onPick: (pattern) => applyVisual(
+          { ...patternFields(pattern), photoId: pattern ? null : item.photoId },
+          pattern ? `بقت نقشتها «${patternLabel(pattern.type)}» بلونها الخاص` : 'رجعت سادة من غير نقشة',
         ),
       });
     } else if (act === 'photo-menu') {

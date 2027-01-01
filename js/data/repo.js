@@ -72,15 +72,16 @@ export async function loadAll(now = Date.now()) {
   if (!stored.definitions) {
     await putOne('settings', { key: 'definitions', value: settings.definitions });
   }
-  // ترحيل تصنيف الملابس مرة واحدة: فرعيات جديدة (هايكول، شروال...) تُضاف
-  // للنسخ المثبتة دون مساس ببيانات القطع أو تعديلات المستخدم، وبعلم إصدار
-  // محفوظ حتى لا يُبعث ما يحذفه المستخدم لاحقًا.
-  if (stored.garmentTaxonomyV !== 2) {
+  // ترحيل تصنيف الملابس مرة واحدة: فرعيات جديدة (هايكول، شروال، طرحة، جمبسوت...)
+  // تُضاف للنسخ المثبتة دون مساس ببيانات القطع أو تعديلات المستخدم، وبعلم إصدار
+  // محفوظ حتى لا يُبعث ما يحذفه المستخدم لاحقًا. v3 (2027-01): +جمبسوت، حمالة
+  // رياضية، كاب دلو، طرحة، مريلة.
+  if (stored.garmentTaxonomyV !== 3) {
     const merged = mergeGarmentTaxonomy(settings.definitions);
     settings.definitions = merged.defs;
-    settings.garmentTaxonomyV = 2;
+    settings.garmentTaxonomyV = 3;
     await putOne('settings', { key: 'definitions', value: settings.definitions });
-    await putOne('settings', { key: 'garmentTaxonomyV', value: 2 });
+    await putOne('settings', { key: 'garmentTaxonomyV', value: 3 });
   }
 
   // غسيل انتهى وقته يرجع نظيفًا في معاملة واحدة.
@@ -136,6 +137,10 @@ export function newItem(fields = {}, defs) {
       ? { ...fields.customValues } : {},
     pattern: [0, 1, 2].includes(fields.pattern) ? fields.pattern : 0,
     patternType: fields.patternType || null,
+    // v16: نقشة القطعة بلونها — السادة = null (كل القطع القديمة سادة).
+    patternHex: typeof fields.patternHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(fields.patternHex)
+      ? fields.patternHex.toUpperCase() : null,
+    patternScale: [1, 1.6].includes(Number(fields.patternScale)) ? Number(fields.patternScale) : 1,
     neglectDismissedUntil: fields.neglectDismissedUntil || null,
     createdAt: fields.createdAt || now,
     updatedAt: now,
@@ -226,12 +231,40 @@ export async function deletePhoto(id) {
   await deleteOne('photos', id);
 }
 
+/**
+ * v15: صور يتيمة. تغيير صورة القطعة أو مسحها كان بيسيب الـBlob القديم في
+ * مخزن photos للأبد. التنظيف بيتشغّل مرة عند الإقلاع، وبيمسح بس الصور
+ * اللي مفيش قطعة بتشاور عليها وعمرها أكتر من 24 ساعة (هامش أمان للتراجع).
+ * @returns {Promise<number>} عدد الصور الممسوحة
+ */
+export async function gcPhotos({ olderThanMs = 24 * 36e5, now = Date.now() } = {}) {
+  const [items, photos] = await Promise.all([getAll('items'), getAll('photos')]);
+  const referenced = new Set();
+  for (const it of items) {
+    if (it?.photoId) referenced.add(it.photoId);
+    for (const id of it?.photoIds || []) referenced.add(id);
+  }
+  const orphaned = (photos || []).filter((p) => p && p.id && !referenced.has(p.id)
+    && Number.isFinite(p.createdAt) && now - p.createdAt > olderThanMs);
+  if (!orphaned.length) return 0;
+  await tx(['photos'], 'readwrite', async (h) => {
+    for (const photo of orphaned) await h.delete('photos', photo.id);
+  });
+  return orphaned.length;
+}
+
 export async function saveOutfit(outfit) {
+  const slots = Array.isArray(outfit.slots) ? outfit.slots : [];
   const toSave = {
     id: outfit.id || uid(),
     name: outfit.name || 'طقم محفوظ',
     world: outfit.world || 'outing',
-    slots: Array.isArray(outfit.slots) ? outfit.slots : [],
+    slots,
+    /* v16: كان الحقلين دول بيتحسبوا في الشاشة وبعدين يضيعوا هنا — الشارة
+       «ناقص» والتسمية «اتحفظ ناقص» كانوا بيتقالوا والبيانات تخالفهم. */
+    itemIds: Array.isArray(outfit.itemIds) && outfit.itemIds.length
+      ? outfit.itemIds : slots.map((s) => s.itemId).filter(Boolean),
+    incomplete: !!outfit.incomplete,
     season: outfit.season || 'all',
     occasion: outfit.occasion || null,
     createdAt: outfit.createdAt || Date.now(),

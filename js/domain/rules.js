@@ -50,6 +50,10 @@ export function roleFor(category, subcategory, defs) {
 
 // قوالب أدوار كل عالم بحسب الجو (§3.1، ALG-20). عالم مخصص بلا قالب معرّف
 // يأخذ قالبًا عامًا علوي+سفلي أو قطعة واحدة؛ وقالب صريح في تعريفه يغلب.
+// v16: كل قالب بيعلن كمان `core`: الحد الأدنى اللي الطقم يتسمى كامل بيه
+// (علوي+سفلي، أو قطعة واحدة). الحذاء والجاكيت والإكسسوار لسه في `required`
+// و`optional` بتوع محرك الاقتراح (بيحاول يكمّلها)، لكن الطقم اليدوي بيتحفظ
+// ويعد كامل بمجرد الـcore — «بلوفر + جاكيت مفتوح + بنطلون» طقم كامل.
 export function structuresFor(world, weather = 'mild', defs) {
   const worldDef = findDefinition(defs, 'worlds', world);
   if (worldDef && Array.isArray(worldDef.structures) && worldDef.structures.length) {
@@ -57,6 +61,7 @@ export function structuresFor(world, weather = 'mild', defs) {
       id: s.id || `custom_${i}`,
       required: [...(s.required || [])],
       optional: [...(s.optional || [])],
+      core: [...(s.core || s.required || [])],
     }));
   }
   switch (world) {
@@ -64,28 +69,46 @@ export function structuresFor(world, weather = 'mild', defs) {
       const outerReq = weather === 'cold' ? ['outer'] : [];
       const outerOpt = weather === 'mild' ? ['outer'] : [];
       return [
-        { id: 'separates', required: ['top', 'bottom', 'shoes', ...outerReq], optional: [...outerOpt, 'accessory'] },
-        { id: 'onepiece', required: ['one', 'shoes', ...outerReq], optional: [...outerOpt, 'accessory'] },
+        {
+          id: 'separates',
+          required: ['top', 'bottom', 'shoes', ...outerReq],
+          optional: [...outerOpt, 'accessory'],
+          core: ['top', 'bottom'],
+        },
+        {
+          id: 'onepiece',
+          required: ['one', 'shoes', ...outerReq],
+          optional: [...outerOpt, 'accessory'],
+          core: ['one'],
+        },
       ];
     }
     case 'home':
       return [
-        { id: 'separates', required: ['top', 'bottom'], optional: ['shoes', 'outer'] },
-        { id: 'onepiece', required: ['one'], optional: ['shoes', 'outer'] },
+        { id: 'separates', required: ['top', 'bottom'], optional: ['shoes', 'outer', 'accessory'], core: ['top', 'bottom'] },
+        { id: 'onepiece', required: ['one'], optional: ['shoes', 'outer', 'accessory'], core: ['one'] },
       ];
     case 'inner':
-      return [{ id: 'inner', required: ['inner_top', 'inner_bottom'], optional: ['socks'] }];
+      return [{ id: 'inner', required: ['inner_top', 'inner_bottom'], optional: ['socks'], core: ['inner_top', 'inner_bottom'] }];
     case 'sport':
       return [
-        { id: 'onepiece', required: ['one'], optional: ['shoes', 'outer'] },
-        { id: 'separates', required: ['top', 'bottom'], optional: ['shoes', 'outer'] },
+        { id: 'onepiece', required: ['one'], optional: ['shoes', 'outer'], core: ['one'] },
+        { id: 'separates', required: ['top', 'bottom'], optional: ['shoes', 'outer'], core: ['top', 'bottom'] },
       ];
     default:
       return [
-        { id: 'separates', required: ['top', 'bottom'], optional: ['shoes', 'outer', 'accessory'] },
-        { id: 'onepiece', required: ['one'], optional: ['shoes', 'outer', 'accessory'] },
+        { id: 'separates', required: ['top', 'bottom'], optional: ['shoes', 'outer', 'accessory'], core: ['top', 'bottom'] },
+        { id: 'onepiece', required: ['one'], optional: ['shoes', 'outer', 'accessory'], core: ['one'] },
       ];
   }
+}
+
+// v16: الأدوار الاختيارية في عالم (مش في required ولا core لأي قالب).
+export function optionalRolesFor(world, defs) {
+  const structures = structuresFor(world, 'mild', defs);
+  const required = new Set(structures.flatMap((s) => [...s.required, ...s.core]));
+  const optional = new Set(structures.flatMap((s) => s.optional));
+  return [...optional].filter((r) => !required.has(r));
 }
 
 // الفصل الصلب (§3.3): الداخلي لا يدخل أي عالم آخر كطبقة ظاهرة أبدًا ولا
@@ -153,33 +176,12 @@ export function validateComposition(world, items, weather = 'mild', defs) {
       problems.push(`دور ${ROLE_NAMES[role] || role} فيه ${count} قطع، والمطلوب واحدة`);
     }
   }
-  if (roles.includes('one') && (roles.includes('top') || roles.includes('bottom'))) {
-    problems.push('القطعة الواحدة تلغي العلوي والسفلي معًا');
-  }
-  if (weather === 'hot' && roles.includes('outer') && world === 'outing') {
-    problems.push('جاكت في جو حر');
-  }
-
-  if (list.length) {
-    const structures = structuresFor(world, weather, defs);
-    const fits = structures.some((s) => s.required.every((r) => roles.includes(r))
-      && roles.every((r) => s.required.includes(r) || s.optional.includes(r)));
-    if (!fits) {
-      // أقرب قالب: أقل أدوار ناقصة، ويُسمّى النقص صراحة.
-      let best = null;
-      for (const s of structures) {
-        const missing = s.required.filter((r) => !roles.includes(r));
-        const extra = roles.filter((r) => !s.required.includes(r) && !s.optional.includes(r));
-        const score = missing.length + extra.length;
-        if (!best || score < best.score) best = { missing, extra, score };
-      }
-      if (best.missing.length) {
-        problems.push(`ناقص: ${best.missing.map((r) => ROLE_NAMES[r] || r).join('، ')}`);
-      }
-      for (const r of best.extra) {
-        problems.push(`دور ${ROLE_NAMES[r] || r} لا يدخل طقم ${worldName(world, defs)}`);
-      }
-    }
+  /* v16: الصحة إنسانية: علوي + سفلي، أو قطعة واحدة. القطعة الواحدة مع علوي
+     أو سفلي لم تعد «مشكلة» (فستان فوقه جاكيت خفيف تركيبة عاقلة)، والجاكيت
+     في الحر والحذاء الغائب ما بقوش شروط صحة — دول في الوزن مش في المنع. */
+  const hasCore = roles.includes('one') || (roles.includes('top') && roles.includes('bottom'));
+  if (!hasCore) {
+    problems.push('ناقص: علوي مع سفلي، أو قطعة واحدة');
   }
 
   const core = list.filter((i) => (i.role || roleFor(i.category, i.subcategory, defs)) !== 'accessory');

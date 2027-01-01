@@ -12,6 +12,7 @@ import { createRouter, TAB_SCREENS } from './router.js';
 import * as common from './ui/common.js';
 import * as animMod from './ui/anim.js';
 import * as motion from './ui/motion.js';
+import { initGarmentTilt } from './ui/garment-3d.js';
 import * as sound from './ui/sound.js';
 import * as todayScreen from './ui/today.js';
 import * as wardrobeScreen from './ui/wardrobe.js';
@@ -96,13 +97,26 @@ function deriveAccent(hex, dark) {
   const onAccent = common.contrastRatio(bright, '#2A1D00')
     >= common.contrastRatio(bright, '#FFFFFF') ? '#2A1D00' : '#FFFFFF';
   const surf = parseHex(dark ? THEME_SURFACE.dark : THEME_SURFACE.light);
-  const soft = toHex(rgb.map((v, i) => v * .16 + surf[i] * .84));
-  return { accent, bright, onAccent, soft };
+  const softRgb = rgb.map((v, i) => v * .16 + surf[i] * .84);
+  const soft = toHex(softRgb);
+  /* v15: the accent text is not only drawn on the page background — badges
+     put it on --accent-soft. Step lightness again until the text is >= 4.5:1
+     against BOTH, otherwise a custom accent rendered 3.4:1 badges in dark. */
+  let accentFinal = accent;
+  let lFinal = textL;
+  for (let i = 0; i < 40; i++) {
+    if (common.contrastRatio(accentFinal, soft) >= 4.5) break;
+    lFinal += dark ? .02 : -.02;
+    if (lFinal < 0 || lFinal > 1) break;
+    accentFinal = toHex(hslToRgb([h, s, lFinal]));
+  }
+  return { accent: accentFinal, bright, onAccent, soft };
 }
 
 // ---------- store ----------
 const photoCache = new Map(); // photoId -> objectURL | null
 const openSheets = [];
+let sheetSeq = 0;
 const store = {
   items: [], outfits: [], wearLog: [], rules: [], settings: {}, photoIds: [],
   today: todayKey(),
@@ -188,7 +202,10 @@ const store = {
 
   toast(msg, { actionLabel, onAction, ms = 4200, success = false } = {}) {
     const host = document.getElementById('toast-host');
-    host.replaceChildren(); // one toast at a time, never a stack over content
+    /* v17: توست جديد ميحذفش القديم في نفس الفريم — القديم بيطلع بحركة
+       الخروج زي كل طبقة تانية، والجديد بيستقر مكانه. */
+    [...host.children].forEach((prev) =>
+      motion.exitOverlay(prev, 'closing', motion.DUR.toastOut));
     const el = document.createElement('div');
     el.className = 'toast toast-card';
     el.innerHTML = `<span class="toast-msg">${esc(msg)}</span>` +
@@ -207,7 +224,17 @@ const store = {
         if (!host.children.length) document.body.classList.remove('toast-up');
       });
     };
-    timer = setTimeout(kill, ms); // auto-dismiss always
+    /* v15 a11y: an undo toast must not vanish while the user is aiming at
+       it. Hover/focus pause the countdown; an action toast gets a longer
+       base window so keyboard and screen-reader users can reach «تراجع». */
+    const base = actionLabel ? Math.max(ms, 8000) : ms;
+    const arm = () => { if (!killed) { clearTimeout(timer); timer = setTimeout(kill, base); } };
+    arm();
+    const hold = () => clearTimeout(timer);
+    el.addEventListener('pointerenter', hold);
+    el.addEventListener('pointerleave', arm);
+    el.addEventListener('focusin', hold);
+    el.addEventListener('focusout', arm);
     el.querySelector('[data-toast-x]').addEventListener('click', kill);
     el.querySelector('[data-toast-act]')?.addEventListener('click', async () => {
       kill();
@@ -241,30 +268,63 @@ const store = {
     // Backdrop must not swallow/close on a fast tap aimed at a sheet
     // row still sliding in (340ms sheet-in animation).
     setTimeout(() => wrap.classList.remove('opening'), 360);
+    const sheetId = `sheet-${++sheetSeq}`;
     wrap.innerHTML = `
       <div class="sheet-backdrop"></div>
-      <section class="sheet" role="dialog" aria-modal="true">
+      <section class="sheet" role="dialog" aria-modal="true" id="${sheetId}" tabindex="-1">
         <div class="sheet-handle" aria-hidden="true"></div>
         ${html}
       </section>`;
     host.appendChild(wrap);
+    const sheetEl = wrap.querySelector('.sheet');
+    /* v15 a11y: every sheet names itself from its own heading, and the
+       background is inert so Tab can never reach the nav/FAB behind it. */
+    const heading = sheetEl.querySelector('h1, h2, h3, .sheet-title');
+    if (heading) {
+      heading.id = heading.id || `${sheetId}-title`;
+      sheetEl.setAttribute('aria-labelledby', heading.id);
+    } else {
+      sheetEl.setAttribute('aria-label', 'نافذة');
+    }
+    const shell = document.getElementById('app');
+    if (shell) shell.setAttribute('inert', '');
     document.body.classList.add('sheet-open');
     let closing = false;
     const sheet = {
-      el: wrap.querySelector('.sheet'),
+      el: sheetEl,
       onClose: null,
       close() {
         if (closing || !wrap.isConnected) return Promise.resolve();
         closing = true;
         const i = openSheets.indexOf(sheet);
         if (i >= 0) openSheets.splice(i, 1);
-        if (!openSheets.length) document.body.classList.remove('sheet-open');
+        if (!openSheets.length) {
+          document.body.classList.remove('sheet-open');
+          if (shell) shell.removeAttribute('inert');
+        }
         sheet.onClose?.();
         opener?.focus?.({ preventScroll: true });
         return motion.exitOverlay(wrap, 'closing', motion.DUR.sheetOut);
       },
     };
     wrap.querySelector('.sheet-backdrop').addEventListener('click', () => sheet.close());
+    /* Focus trap: Tab/Shift+Tab cycle inside the top sheet only. */
+    wrap.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const focusables = [...sheetEl.querySelectorAll(
+        'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]),'
+        + ' select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (!focusables.length) { e.preventDefault(); sheetEl.focus({ preventScroll: true }); return; }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !sheetEl.contains(active))) {
+        e.preventDefault(); last.focus({ preventScroll: true });
+      } else if (!e.shiftKey && (active === last || !sheetEl.contains(active))) {
+        e.preventDefault(); first.focus({ preventScroll: true });
+      }
+    });
     openSheets.push(sheet);
     store.fillPhotos(sheet.el);
     sheet.el.querySelector('button,input,select,textarea')?.focus({ preventScroll: true });
@@ -295,10 +355,17 @@ let currentScreen = 'today';
 function positionIndicator(animate = true) {
   const tab = navTabs.find((b) => b.dataset.screen === lastTab) || navTabs[0];
   if (!tab || !indicator) return;
+  const inner = tab.parentElement;
+  if (!tab.offsetWidth || !inner) return; // hidden (onboarding) — nothing to place
   if (!animate) indicator.style.transition = 'none';
-  if (matchMedia('(min-width: 768px)').matches) {
+  indicator.style.transform = 'none'; // measure without the previous transform
+  const wide = matchMedia('(min-width: 768px)').matches;
+  if (wide) {
+    /* Tablet rail: the 3px thread sits against the rail edge, level with
+       the active item (it used to pin to the top of the whole rail). */
+    const x = tab.offsetLeft - 0; // rail items start at the rail's inline edge
     const y = tab.offsetTop + (tab.offsetHeight - 44) / 2;
-    indicator.style.transform = `translateY(${y}px)`;
+    indicator.style.transform = `translate(${x}px, ${y}px)`;
   } else {
     const x = tab.offsetLeft + (tab.offsetWidth - 44) / 2;
     indicator.style.transform = `translateX(${x}px)`;
@@ -347,6 +414,9 @@ async function renderRoute(screen, params) {
     root = fresh;
     applyShell(screen, onboarding);
     window.scrollTo(0, 0);
+    /* v15 a11y: give the new screen the focus so screen readers and
+       keyboard users land at the top of the content instead of on <body>. */
+    root.focus({ preventScroll: true });
     if (onboarding) { renderOnboarding(); return; }
     renderMorningBanner(screen);
     const mod = await SCREENS[screen]();
@@ -362,7 +432,7 @@ async function renderRoute(screen, params) {
     }
     store.fillPhotos(root);
   };
-  await motion.routeTransition(kind, update, root);
+  await motion.routeTransition(kind, update, () => root);
 }
 
 const { nav, start } = createRouter({
@@ -442,7 +512,16 @@ async function laundryReturnCheck() {
   renderRoute(nav.current.screen, nav.current.params);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') laundryReturnCheck();
+  if (document.visibilityState !== 'visible') return;
+  /* v15: an app left open past midnight kept yesterday's date, so «لبسته
+     النهاردة» logged yesterday. Roll the day over before anything else. */
+  if (store.today !== todayKey()) {
+    store.refresh().then(() => {
+      renderRoute(nav.current.screen, nav.current.params);
+    }).catch(() => {});
+    return;
+  }
+  laundryReturnCheck();
 });
 
 // ---------- header / nav / FAB wiring ----------
@@ -507,8 +586,22 @@ fabBtn.addEventListener('click', () => {
     root.querySelector('#boot-retry').addEventListener('click', () => location.reload());
     return;
   }
+  /* v15: ask the browser to keep IndexedDB out of its eviction sweep.
+     Without persist(), Android can clear a "site data" bucket under pressure
+     and take the whole wardrobe with it. Best-effort, never blocks boot. */
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
+      await navigator.storage.persist();
+    }
+  } catch { /* unsupported — the app still works, just without the guarantee */ }
   await laundryReturnCheck();
+  /* v15: sweep photo blobs no item references any more (old avatar-style
+     leftovers from changing/removing a photo). Best-effort, 24h grace. */
+  repo.gcPhotos?.().catch(() => {});
   start();
+  /* v17: shallow 3D tilt for garment art on precise pointers only —
+     CSS-var driven, rAF-throttled, off under reduced motion. */
+  initGarmentTilt();
 })();
 
 export { store, nav };
@@ -545,7 +638,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       bar.querySelector('.update-banner-msg').textContent = 'بنحدّث… ثواني';
       apply();
     });
-    bar.querySelector('.update-banner-close').addEventListener('click', () => bar.remove());
+    bar.querySelector('.update-banner-close').addEventListener('click', () =>
+      motion.exitOverlay(bar, 'closing', motion.DUR.toastOut));
     document.body.appendChild(bar);
   };
 

@@ -12,6 +12,7 @@ const anim = animMod.anim || (() => '');
 import * as repo from '../data/repo.js';
 import * as suggestMod from '../domain/suggest.js';
 import * as rulesMod from '../domain/rules.js';
+import { mannequinHtml, partsFromSlots, hasVisibleParts } from './mannequin.js';
 
 const ROLE_LABEL = {
   outer: 'طبقة خارجية', top: 'علوي', one: 'قطعة واحدة', bottom: 'سفلي',
@@ -19,10 +20,16 @@ const ROLE_LABEL = {
   inner_bottom: 'داخلي سفلي', socks: 'شراب',
 };
 const ROLE_ORDER = ['top', 'one', 'bottom', 'shoes', 'inner_top', 'inner_bottom', 'socks', 'accessory', 'outer'];
+/* v16: الصحة إنسانية — علوي + سفلي أو قطعة واحدة. الحذاء والجاكيت
+   والإكسسوار اختياريون (بلوفر + جاكيت مفتوح + بنطلون = طقم كامل). */
 const REQUIRED = {
-  outing: ['top', 'bottom', 'shoes'], out: ['top', 'bottom', 'shoes'],
+  outing: ['top', 'bottom'], out: ['top', 'bottom'],
   home: ['top', 'bottom'], inner: ['inner_top', 'inner_bottom'], under: ['inner_top', 'inner_bottom'],
   sport: ['top', 'bottom'],
+};
+const OPTIONAL = {
+  outing: ['outer', 'shoes', 'accessory'], home: ['outer', 'shoes', 'accessory'],
+  sport: ['outer', 'shoes'], inner: ['socks'],
 };
 const STATUS_AR = { clean: 'نظيفة', needs_wash: 'يحتاج غسيل', washing: 'في الغسيل', repair: 'في الإصلاح', lent: 'مُعارة', stored: 'مخزنة', archived: 'مؤرشفة' };
 
@@ -112,10 +119,39 @@ function worldsOf(store) {
   if (list.length) return list.map((w) => ({ id: w.id, name: w.name || wLabel(store, w.id) }));
   return [...new Set(store.items.map(itemWorld).filter(Boolean))].map((id) => ({ id, name: wLabel(store, id) }));
 }
+/* v15: «المطلوب» جاي من structuresFor (نفس محرك الاقتراح) بدل جدول عوالم
+   ثابت. قبل كده أي عالم ينشئه المستخدم كان بلا أدوار مطلوبة خالص، فمنشئ
+   الأطقم ما كانش يقدر يبني فيه طقم كامل. */
+function requiredRoles(store, world) {
+  const fromRules = rulesMod.structuresFor(world, 'mild', defs(store))
+    .flatMap((s) => s.required);
+  if (fromRules.length) return [...new Set(fromRules)];
+  return REQUIRED[world] || [];
+}
+/* v16: «إلزامي» في المنشئ معناها core — علوي+سفلي أو قطعة واحدة. الحذاء
+   والجاكيت والإكسسوار اختياريون (الاقتراح لسه بيحاول يكمّلهم). */
+function coreRoles(store, world) {
+  const fromRules = rulesMod.structuresFor(world, 'mild', defs(store))
+    .flatMap((s) => (Array.isArray(s.core) && s.core.length ? s.core : s.required));
+  if (fromRules.length) return [...new Set(fromRules)];
+  return REQUIRED[world] || [];
+}
+function optionalRoles(store, world) {
+  const structures = rulesMod.structuresFor(world, 'mild', defs(store));
+  const core = new Set(coreRoles(store, world));
+  const all = structures.flatMap((s) => [...s.required, ...s.optional]);
+  const list = (all.length ? all : (OPTIONAL[world] || [])).filter((r) => !core.has(r));
+  return [...new Set(list)];
+}
+function isRequiredRole(store, world, role) {
+  return coreRoles(store, world).includes(role);
+}
+
 function rolesForWorld(store, world) {
   const fromItems = [...new Set(store.items.filter((i) => allowedIn(i, world) && itemStatus(i) !== 'archived').map((i) => itemRole(store, i)))];
-  const base = REQUIRED[world] ? [...ROLE_ORDER] : fromItems;
-  const roles = base.filter((r) => fromItems.includes(r) || (REQUIRED[world] || []).includes(r));
+  const required = requiredRoles(store, world);
+  const base = required.length ? [...ROLE_ORDER] : fromItems;
+  const roles = base.filter((r) => fromItems.includes(r) || required.includes(r));
   // قطعة واحدة تلغي علوي/سفلي في العرض المطلوب لكن الصف يبقى متاحًا للاختيار اليدوي
   return roles.sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b));
 }
@@ -131,6 +167,9 @@ export function render(root, store, nav, params = {}) {
     S.view = 'builder';
   } else if (params.outfitId || (params.id && store.outfits.some((o) => o.id === params.id))) { S.view = 'detail'; S.detailId = params.outfitId || params.id; }
   else if (params.mode === 'list') S.view = 'list';
+  /* v15: الضغط على تبويب «الأطقم» وأنت في التفاصيل/المنشئ كان بيعيد نفس
+     الحالة، فمكانش بيرجعك للقائمة. طلب القائمة صراحةً بيرجّعها. */
+  else S.view = 'list';
 
   if (S.view === 'builder' && S.builder) return renderBuilder(root, store, nav);
   if (S.view === 'detail') return renderDetail(root, store, nav);
@@ -183,6 +222,7 @@ function renderList(root, store, nav) {
 function outfitCard(store, o, st) {
   const slots = outfitSlots(store, o).sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
   const items = slots.map((s) => store.items.find((i) => i.id === s.itemId)).filter(Boolean);
+  const parts = partsFromSlots(store, slots);
   const missing = slots.length - items.length;
   const unavailable = items.filter((i) => !isAvailable(store, i));
   const menuOpen = S.menuId === o.id;
@@ -207,8 +247,11 @@ function outfitCard(store, o, st) {
       ${unavailable.length ? `<span class="badge">${unavailable.some((i) => itemStatus(i) === 'washing') ? 'قطعة منه في الغسيل' : 'قطعة منه غير متاحة'}</span>` : ''}
       ${missing ? `<span class="badge">ناقص <span class="num">${missing}</span> قطعة اتحذفت</span>` : ''}
     </div>` : ''}
-    <div class="ticket-pieces" style="--piece-count:${Math.min(Math.max(items.length, 1), 5)}">
-      ${items.map((i) => `<span class="ticket-piece">${tile(i)}<span class="small piece-name">${esc(i.name)}</span></span>`).join('')}
+    <div class="outfit-card-figure">
+      ${hasVisibleParts(parts) ? mannequinHtml(parts, { size: 'sm', label: `الطقم على مانيكان: ${o.name}` }) : ''}
+      <div class="ticket-pieces" style="--piece-count:${Math.min(Math.max(items.length, 1), 5)}">
+        ${items.map((i) => `<span class="ticket-piece">${tile(i)}<span class="small piece-name">${esc(i.name)}</span></span>`).join('')}
+      </div>
     </div>
     <div class="outfit-actions">
       <button type="button" class="btn btn-primary grow" data-act="wear" data-id="${esc(o.id)}">لبسته النهاردة</button>
@@ -249,15 +292,19 @@ function renderDetail(root, store, nav) {
     <h1 class="display-title">${esc(o.name)}</h1>
     <p class="muted">${esc(wLabel(store, o.world ?? o.worldId))} · اتلبس <span class="num">${st.count}</span> ${st.count === 1 ? 'مرة' : 'مرات'} · آخر لبس: ${esc(fmtDate(st.last))}</p>
     <div class="card ticket">
-      ${slots.map((s) => {
-        const i = store.items.find((x) => x.id === s.itemId);
-        return `<div class="list-row">
-          <span class="strip-thumb">${i ? tile(i) : ''}</span>
-          <span class="grow"><strong>${esc(roleLabel(store, s.role))}</strong><br>
-          <span class="muted">${i ? esc(i.name) : 'قطعة اتحذفت من الدولاب'}</span></span>
-          ${i ? badge(store, i) : '<span class="badge">ناقص</span>'}
-        </div>`;
-      }).join('')}
+      <div class="outfit-stage">
+        <div class="outfit-stage-figure">${mannequinHtml(partsFromSlots(store, slots), { size: 'lg', label: `الطقم على مانيكان: ${o.name}` })}</div>
+        <div class="outfit-stage-body stack-list">
+          ${slots.map((s) => {
+            const i = store.items.find((x) => x.id === s.itemId);
+            return `<div class="list-row">
+              <span class="grow"><strong>${esc(roleLabel(store, s.role))}</strong><br>
+              <span class="muted small">${i ? esc(i.name) : 'قطعة اتحذفت من الدولاب'}</span></span>
+              ${i ? badge(store, i) : '<span class="badge">ناقص</span>'}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
     </div>
     <div class="row-actions">
       <button type="button" class="btn btn-primary grow" data-act="wear">لبسته النهاردة</button>
@@ -281,23 +328,37 @@ function renderDetail(root, store, nav) {
 }
 
 async function wearOutfit(root, store, nav, outfit) {
-  const ids = outfitItemIds(outfit).filter((id) => store.items.some((i) => i.id === id));
-  if (!ids.length) { store.toast('الطقم ده ما بقاش فيه قطع موجودة'); return; }
-  const entry = { id: uid(), date: todayStr(), world: outfit.world ?? outfit.worldId, itemIds: ids, outfitId: outfit.id, source: 'manual', createdAt: Date.now() };
+  /* v15: نفس حماية شاشة اليوم — دوسة مزدوجة كانت بتسجل اللبسة مرتين،
+     ولو الطقم متسجل النهاردة بالفعل بنسأل قبل التكرار. */
+  if (wearOutfit.busy) return;
+  wearOutfit.busy = true;
   try {
-    const saved = await repo.addWear?.(entry);
-    const rec = saved && typeof saved === 'object' ? saved : entry;
-    store.wearLog = [...arr(store.wearLog), rec];
-    store.toast(`اتسجل لبس «${outfit.name}» النهاردة`, {
-      actionLabel: 'تراجع',
-      onAction: async () => {
-        await repo.deleteWear?.(rec.id);
-        store.wearLog = store.wearLog.filter((w) => w.id !== rec.id);
-        await store.refresh?.(); render(root, store, nav, {});
-      },
-    });
-    await store.refresh?.(); render(root, store, nav, {});
-  } catch { store.toast('ما اتسجلش اللبس، جرّب تاني'); }
+    const ids = outfitItemIds(outfit).filter((id) => store.items.some((i) => i.id === id));
+    if (!ids.length) { store.toast('الطقم ده ما بقاش فيه قطع موجودة'); return; }
+    const date = todayStr();
+    const already = arr(store.wearLog).some((w) => w.date === date && w.outfitId === outfit.id);
+    if (already && !(await store.confirm({
+      title: 'الطقم ده متسجل النهاردة',
+      body: 'تسجله لبسة تانية النهاردة؟', confirmLabel: 'سجّله تاني',
+    }))) return;
+    const entry = { id: uid(), date, world: outfit.world ?? outfit.worldId, itemIds: ids, outfitId: outfit.id, source: 'manual', createdAt: Date.now() };
+    try {
+      const saved = await repo.addWear?.(entry);
+      const rec = saved && typeof saved === 'object' ? saved : entry;
+      store.wearLog = [...arr(store.wearLog), rec];
+      store.toast(`اتسجل لبس «${outfit.name}» النهاردة`, {
+        actionLabel: 'تراجع',
+        onAction: async () => {
+          await repo.deleteWear?.(rec.id);
+          store.wearLog = store.wearLog.filter((w) => w.id !== rec.id);
+          await store.refresh?.(); render(root, store, nav, {});
+        },
+      });
+      await store.refresh?.(); render(root, store, nav, {});
+    } catch { store.toast('ما اتسجلش اللبس، جرّب تاني'); }
+  } finally {
+    wearOutfit.busy = false;
+  }
 }
 
 async function deleteOutfit(root, store, nav, outfit) {
@@ -380,7 +441,7 @@ function startBuilder(store, params) {
   rolesForWorld(store, S.builder.world).forEach((role) => {
     if (!S.builder.sel[role]) {
       const c = candidates(store, S.builder.world, role).find((i) => isAvailable(store, i));
-      if (c && (REQUIRED[S.builder.world] || []).includes(role)) S.builder.sel[role] = c.id;
+      if (c && requiredRoles(store, S.builder.world).includes(role)) S.builder.sel[role] = c.id;
     }
   });
 }
@@ -429,28 +490,38 @@ function builderProblems(store) {
   const vc = safe(() => rulesMod.validateComposition?.(b.world, items.map((x) => x.item), 'mild', defs(store)), null);
   const vcList = Array.isArray(vc) ? vc : arr(vc?.problems || vc?.errors);
   vcList.forEach((p) => problems.push(typeof p === 'string' ? p : (p.message || p.text || p.reason || 'مشكلة في تركيبة الطقم')));
-  const hasOne = items.some((x) => x.role === 'one');
-  (REQUIRED[b.world] || []).forEach((role) => {
-    if (hasOne && (role === 'top' || role === 'bottom')) return;
-    if (!b.sel[role]) {
-      const any = candidates(store, b.world, role);
-      problems.push(any.length
-        ? `ناقص ${roleLabel(store, role)}: اختار قطعة من الصف بتاعه`
-        : `ناقص ${roleLabel(store, role)}: ما عندكش قطعة ${roleLabel(store, role)} في عالم ${wLabel(store, b.world)} لسه`);
+  /* v16: الاكتمال بيتقاس بالـcore (علوي+سفلي أو قطعة واحدة)، والحذاء/الجاكيت
+     اختياريون. قبل كده كان المطلوب اتحاد أدوار كل قوالب العالم، فطقم
+     «بلوفر + جاكيت + بنطلون» كان بيتحسب ناقص كوتشي. */
+  const roleSel = Object.keys(b.sel).filter((r) => b.sel[r]);
+  const structures = rulesMod.structuresFor(b.world, 'mild', defs(store));
+  const coreOf = (s) => (Array.isArray(s.core) && s.core.length ? s.core : s.required);
+  const fits = structures.some((s) => coreOf(s).every((r) => roleSel.includes(r)));
+  if (!fits && roleSel.length) {
+    let best = null;
+    for (const s of structures) {
+      const missing = coreOf(s).filter((r) => !roleSel.includes(r));
+      if (!best || missing.length < best.missing.length) best = { missing };
     }
-  });
-  if (hasOne && (b.sel.top || b.sel.bottom)) problems.push('القطعة الواحدة بتغني عن العلوي والسفلي، شيل واحد منهم عشان الطقم يبقى مظبوط');
+    if (best?.missing.length && !problems.some((p) => p.startsWith('ناقص'))) {
+      problems.push(`ناقص ${best.missing.map((r) => roleLabel(store, r)).join('، ')}`);
+    }
+  }
   items.forEach(({ item }) => {
     if (!allowedIn(item, b.world)) problems.push(`«${item.name}» مش مسموح لها تدخل عالم ${wLabel(store, b.world)}`);
     else if (!isAvailable(store, item)) problems.push(`«${item.name}» ${defName(store, 'statuses', itemStatus(item)) || STATUS_AR[itemStatus(item)] || 'غير متاحة'} دلوقتي`);
   });
   return [...new Set(problems)];
 }
+function structureFits(store, world, roleSel) {
+  const coreOf = (s) => (Array.isArray(s.core) && s.core.length ? s.core : s.required);
+  return rulesMod.structuresFor(world, 'mild', defs(store)).some((s) =>
+    coreOf(s).every((r) => roleSel.includes(r)));
+}
 function isComplete(store) {
   const b = S.builder;
-  const req = REQUIRED[b.world] || [];
-  const hasOne = !!b.sel.one;
-  return req.every((r) => (hasOne && (r === 'top' || r === 'bottom')) || b.sel[r]);
+  const roleSel = Object.keys(b.sel).filter((r) => b.sel[r]);
+  return roleSel.length > 0 && structureFits(store, b.world, roleSel);
 }
 
 function renderBuilder(root, store, nav) {
@@ -477,6 +548,12 @@ function renderBuilder(root, store, nav) {
       <span class="small piece-name">${item ? esc(item.name) : 'لسه فاضي'}</span>
     </span>`;
   }).join('');
+  /* v16: مانيكان المنشئ — الطقم كامل على شخصية واحدة بترتيب الطبقات، قبل
+     ما تحفظ. ده اللي بيوريك الجاكيت المفتوح فوق البلوفر والبنطلون تحته. */
+  const previewParts = roles
+    .map((role) => ({ role, item: store.items.find((i) => i.id === b.sel[role]) }))
+    .filter((p) => p.item);
+  const opt = optionalRoles(store, b.world).filter((r) => roles.includes(r));
 
   root.innerHTML = `
     <section >
@@ -487,6 +564,13 @@ function renderBuilder(root, store, nav) {
       ${worlds.map((w) => `<button type="button" class="segmented-option" data-bworld="${esc(w.id)}" aria-pressed="${b.world === w.id}">${esc(w.name)}</button>`).join('')}
     </div>
     ${store.items.length ? `<div class="card ticket" aria-label="معاينة الطقم الحالي">
+      <div class="outfit-stage">
+        <div class="outfit-stage-figure">${mannequinHtml(previewParts, { size: 'lg', label: `معاينة ${b.world ? wLabel(store, b.world) : ''} على مانيكان` })}</div>
+        <div class="outfit-stage-body">
+          ${opt.length ? `<p class="muted small">اختياري: ${opt.map((r) => esc(roleLabel(store, r))).join('، ')} — سيبها فاضية لو مش هتلبسها.</p>` : ''}
+          ${problems.length ? `<p class="hint">لسه ${problems.length} ${problems.length === 1 ? 'ملاحظة' : 'ملاحظات'} قبل الحفظ.</p>` : '<p class="muted small">الطقم كامل وجاهز للحفظ.</p>'}
+        </div>
+      </div>
       <div class="ticket-pieces" style="--piece-count:${Math.min(Math.max(roles.length, 1), 7)}">${preview}</div>
     </div>` : ''}
     ${showAnim ? `<div class="anim-wrap" aria-hidden="true">${safe(() => anim('ANIM-09'), '')}</div>
@@ -544,11 +628,12 @@ function roleRow(store, role) {
   const b = S.builder;
   const cands = candidates(store, b.world, role);
   const locked = b.locked.has(role);
-  const required = (REQUIRED[b.world] || []).includes(role);
+  const required = isRequiredRole(store, b.world, role);
   const head = (controls = '') => `
     <div class="builder-row-head">
       <h2 class="section-title grow">${esc(roleLabel(store, role))}</h2>
       <span class="badge${required ? ' badge-accent' : ''}">${required ? 'مطلوب' : 'اختياري'}</span>
+      ${!required && b.sel[role] ? `<button type="button" class="btn btn-tertiary btn-ghost" data-clear="${esc(role)}">${safe(() => icon('x'), '')} من غيرها</button>` : ''}
       ${controls}
     </div>`;
   if (!cands.length) {
@@ -593,7 +678,7 @@ function wireBuilder(root, store, nav, roles) {
     });
     b.world = btn.dataset.bworld; b.sel = keep; b.animShown = false; b.msg = '';
     rolesForWorld(store, b.world).forEach((role) => {
-      if (!b.sel[role] && (REQUIRED[b.world] || []).includes(role)) {
+      if (!b.sel[role] && requiredRoles(store, b.world).includes(role)) {
         const c = candidates(store, b.world, role).find((i) => isAvailable(store, i));
         if (c) b.sel[role] = c.id;
       }
@@ -601,7 +686,14 @@ function wireBuilder(root, store, nav, roles) {
     rerender();
   }));
   root.querySelectorAll('[data-pick]').forEach((btn) => btn.addEventListener('click', () => {
-    b.sel[btn.dataset.role] = btn.dataset.pick; b.msg = ''; rerender();
+    const role = btn.dataset.role;
+    // v16: لمسة تانية على القطعة المختارة بتحلّيها — «مش شرط اختار كل حاجة».
+    if (b.sel[role] === btn.dataset.pick) delete b.sel[role];
+    else b.sel[role] = btn.dataset.pick;
+    b.msg = ''; rerender();
+  }));
+  root.querySelectorAll('[data-clear]').forEach((btn) => btn.addEventListener('click', () => {
+    delete b.sel[btn.dataset.clear]; b.msg = ''; rerender();
   }));
   root.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
     const role = btn.dataset.role;

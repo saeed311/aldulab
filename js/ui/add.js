@@ -9,7 +9,10 @@ import * as photosMod from '../data/photos.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
 import { openIconPicker } from './icon-picker.js';
+import { openPatternPicker } from './pattern-picker.js';
 import { defaultGarmentIcon, garmentIconLabel } from '../domain/garment-icons.js';
+import { patternLabel, patternOf, patternFields, defaultPatternHex } from '../domain/patterns.js';
+import { listOf, subsOf } from './defs.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -38,13 +41,11 @@ const SEASONS = [{ id: 'summer', label: 'صيفي' }, { id: 'winter', label: 'ش
 const MAX_BATCH = 30;
 const MAX_FILE_MB = 25;
 
-function defList(store, kind, fallback) {
-  const d = store.settings.definitions || store.definitions || {};
-  const arr = Array.isArray(d) ? d.filter((x) => x.kind === kind) : (d[kind] || d[kind + 's'] || []);
-  const norm = (arr || []).filter((x) => x && !x.archived)
-    .map((x) => ({ id: x.id, label: x.labelAr || x.label || x.name || x.id, raw: x }));
-  return norm.length ? norm : fallback;
-}
+/* v15: القوائم من ui/defs.js — نفس مصدر اليوم والدولاب. */
+const defList = (store, kind, fallback) => {
+  const list = listOf(store, kind);
+  return list.length ? list.map((x) => ({ id: x.id, label: x.label, raw: x.raw })) : fallback;
+};
 
 export async function render(root, store, nav, params = {}) {
   const worlds = defList(store, 'world', WORLDS_FALLBACK);
@@ -52,8 +53,7 @@ export async function render(root, store, nav, params = {}) {
   // الأنواع من تعريفات المستخدم نفسها (تشمل الجديد: هايكول، شروال...)،
   // والاحتياطي المدمج لو التعريفات ناقصة.
   const subsFor = (catId) => {
-    const fromDefs = cats.find((c) => c.id === catId)?.raw?.subs
-      ?.filter((x) => x && !x.archived).map((x) => x.name);
+    const fromDefs = subsOf(store, catId).map((x) => x.label);
     return fromDefs?.length ? fromDefs : (SUBS[catId] || []);
   };
   const firstTime = store.items.length === 0 && !store.settings.addGuideSeen;
@@ -109,6 +109,16 @@ export async function render(root, store, nav, params = {}) {
     return d.colorName ? `${sub} ${d.colorName}` : sub;
   }
 
+  // القطعة كما هتتحفظ: أيقونتها بلونها ونقشتها (v16) — الصورة مرجع بس.
+  function draftItem(d) {
+    return {
+      category: d.category, subcategory: d.subcategory, colorHex: d.colorHex,
+      iconId: d.iconId, secondaryColors: d.secondaryColors,
+      patternType: d.pattern?.type || null, patternHex: d.pattern?.hex || null,
+      patternScale: d.pattern?.scale || 1,
+    };
+  }
+
   function reviewHtml() {
     const d = drafts[idx];
     const batch = drafts.length > 1;
@@ -141,15 +151,21 @@ export async function render(root, store, nav, params = {}) {
           <button type="button" class="btn btn-secondary btn-outline" data-act="drop">شيل الصورة دي وكمل بالباقي</button></div>`
       : `
       <div class="add-stage">
-        ${d.previewUrl
+        ${d.previewUrl && d.mode !== 'icon'
           ? `<img src="${esc(d.previewUrl)}" alt="صورة القطعة، المس عند اللون الصح لتصحيحه" id="draft-photo">`
-          : common.garmentArt({ category: d.category, subcategory: d.subcategory, colorHex: d.colorHex, iconId: d.iconId }, 'garment-art-lg')}
+          : common.garmentArt(draftItem(d), 'garment-art-lg')}
       </div>
-      <p class="hint">${d.previewUrl
-        ? 'المس على الصورة عند اللون الصح لتصحيحه. اختيار أيقونة هيشيل الصورة من العرض.'
-        : d.iconId
-          ? `الأيقونة المختارة: «${esc(garmentIconLabel(d.iconId))}» بلون القطعة.`
-          : `الأيقونة الافتراضية حسب النوع: «${esc(garmentIconLabel(defaultGarmentIcon(d.category, d.subcategory)))}».`}</p>
+      ${d.previewUrl ? `<div class="segmented" role="group" aria-label="إيه اللي يتحفظ ويتعرض">
+        <button type="button" class="segmented-option" data-act="mode-icon" aria-pressed="${d.mode === 'icon'}">أيقونة بلونها</button>
+        <button type="button" class="segmented-option" data-act="mode-photo" aria-pressed="${d.mode !== 'icon'}">صورتي</button>
+      </div>` : ''}
+      <p class="hint">${d.previewUrl && d.mode !== 'icon'
+        ? 'المس على الصورة عند اللون الصح لتصحيحه. أو سيبها كمرجع — اللي بيتحفظ بيتعرض هو الأيقونة.'
+        : d.previewUrl
+          ? 'الأيقونة دي هي اللي هتتحفظ وتتعرض في كل الشاشات — بلون قطعتك ونقشتها، والصورة مش هتتحفظ.'
+          : d.iconId
+            ? `الأيقونة المختارة: «${esc(garmentIconLabel(d.iconId))}» بلون القطعة${d.pattern ? ` ونقشتها «${esc(patternLabel(d.pattern.type))}»` : ''}.`
+            : `الأيقونة الافتراضية حسب النوع: «${esc(garmentIconLabel(defaultGarmentIcon(d.category, d.subcategory)))}»${d.pattern ? ` بنقشة «${esc(patternLabel(d.pattern.type))}»` : ''}.`}</p>
 
       ${field('العالم', segmented('world', worlds, d.world, 'العالم'))}
       ${field('الفئة', chipGrid('cat', cats, d.category, 'الفئة'))}
@@ -182,13 +198,15 @@ export async function render(root, store, nav, params = {}) {
         </div>` : ''}
         <div class="row-actions">
           <button type="button" class="btn btn-secondary btn-outline" data-act="pick-icon">${icon('palette')} اختار أيقونة${d.iconId ? `: ${esc(garmentIconLabel(d.iconId))}` : ''}</button>
+          <button type="button" class="btn btn-secondary btn-outline" data-act="pick-pattern">${icon('grid-four')} ${d.pattern ? `النقشة: ${esc(patternLabel(d.pattern.type))}` : 'نقشة (مخطط؟ كاروهات؟)'}</button>
           <label class="btn btn-secondary btn-outline file-btn">
             ${icon('image-square')} ${d.previewUrl ? 'غيّر الصورة' : 'ارفع صورة من عندك'}
             <input type="file" accept="image/*" id="draft-photo-input" class="sr-only">
           </label>
           ${d.previewUrl ? '<button type="button" class="btn btn-tertiary btn-ghost" data-act="remove-photo">شيل الصورة وارجع للأيقونة</button>' : ''}
           ${d.iconId ? '<button type="button" class="btn btn-tertiary btn-ghost" data-act="default-icon">الافتراضي حسب النوع</button>' : ''}
-        </div>`)}
+        </div>
+        ${d.pattern ? `<p class="hint">النقشة «${esc(patternLabel(d.pattern.type))}» ${d.patternTouched ? 'اخترتها' : 'اتكشفت من صورتك'} — بتتحفظ كأيقونة بلون القطعة ولون النقشة، من غير ما تتحفظ الصورة.</p>` : ''}`)}
 
       ${field('الموسم', segmented('season', SEASONS, d.season, 'الموسم'))}
       ${field('الرسمية', segmented('formality',
@@ -248,15 +266,26 @@ export async function render(root, store, nav, params = {}) {
       try {
         const res = await processPhoto(file);
         const blob = res?.blob || res?.photo?.blob || file;
+        /* v16: اللون المهيمن من عيّنة الصورة (res.colors[0]) — قبل كده كان
+           بيتجاهل ويقع على #888888 الرمادي، فالقطعة تدخل الدولاب رمادية
+           رغم إن الاسم والأيقونة بيتلوّنوا من الصورة في الأغلب. */
+        const c0 = res?.colors?.[0];
+        const detected = res?.pattern && res.pattern.type && res.pattern.type !== 'none'
+          ? { type: res.pattern.type, hex: res.pattern.hex || defaultPatternHex(res?.colorHex), scale: 1 }
+          : null;
         drafts.push({
           photo: { blob, thumbBlob: res?.thumbBlob || res?.photo?.thumbBlob || blob, width: res?.width, height: res?.height },
           previewUrl: URL.createObjectURL(res?.thumbBlob || blob),
-          colorHex: res?.colorHex || res?.color?.hex || res?.dominant?.hex || '#888888',
-          colorName: res?.colorName || res?.color?.name || res?.dominant?.name || '',
+          colorHex: res?.colorHex || c0?.hex || res?.color?.hex || '#888888',
+          colorName: res?.colorName || c0?.name || res?.color?.name || '',
           secondaryColors: res?.secondaryColors || res?.colors?.slice(1, 3) || [],
           name: res?.suggestedName || res?.nameSuggestion || '',
           world: params.world || null, category: null, subcategory: '',
           season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
+          // v16: النقشة المكتشفة من الصورة — بتتحفظ كأيقونة بألوانها، مش صورة.
+          pattern: detected, patternTouched: false,
+          // وضع العرض في المراجعة: صورتك (لتصحيح اللون بلمسة) أو الأيقونة.
+          mode: detected ? 'icon' : 'photo',
         });
       } catch {
         drafts.push({ error: 'الصورة دي ما اتفتحتش، جرّب صورة تانية.' });
@@ -275,7 +304,9 @@ export async function render(root, store, nav, params = {}) {
       const items = [];
       for (const d of valid) {
         let photoId = null;
-        if (d.photo) {
+        /* v16: «أيقونة بلونها» معناها الصورة مش بتتحفظ خالص — اللون والنقشة
+           هما اللي اتحفظوا على القطعة. «صورتي» بتحفظها كمرجع زي الأول. */
+        if (d.photo && d.mode !== 'icon') {
           const saved = await repo.savePhoto(d.photo);
           photoId = saved?.id || saved || null;
         }
@@ -290,7 +321,9 @@ export async function render(root, store, nav, params = {}) {
             season: d.season, seasonId: d.season, formality: Number(d.formality) || 2,
             status: 'clean', statusId: 'clean', statusUntil: null,
             tags: [], brand: '', notes: '', price: null, purchasedAt: null,
-            photoId, iconId: d.iconId || null, customValues: {}, pattern: 0,
+            photoId, iconId: d.iconId || null, customValues: {},
+            // v16: النقشة بتتحفظ على القطعة — والأيقونة هي اللي بتتعرض، مش الصورة.
+            ...patternFields(d.pattern),
           };
           items.push(repo.newItem ? repo.newItem(base)
             : { ...base, id: crypto.randomUUID(), createdAt: Date.now(), updatedAt: Date.now() });
@@ -319,6 +352,7 @@ export async function render(root, store, nav, params = {}) {
         photo: null, previewUrl: null, colorHex: '#888888', colorName: '',
         secondaryColors: [], name: '', world: params.world || null, category: null, subcategory: '',
         season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
+        pattern: null, patternTouched: false, mode: 'photo',
       }];
       idx = 0; draw();
     });
@@ -412,6 +446,8 @@ export async function render(root, store, nav, params = {}) {
         onPick: (iconId, colorHex, colorName) => {
           d.iconId = iconId;
           if (colorHex) { d.colorHex = colorHex; d.colorName = colorName || d.colorName; }
+          // لون النقشة الافتراضي بيتبع لون القطعة الجديد لو المستخدم ما لمسهوش.
+          if (d.pattern && !d.patternTouched) d.pattern.hex = defaultPatternHex(d.colorHex);
           if (iconId && d.previewUrl) {
             URL.revokeObjectURL(d.previewUrl);
             d.photo = null; d.previewUrl = null;
@@ -419,7 +455,25 @@ export async function render(root, store, nav, params = {}) {
           draw();
         },
       });
-    } else if (act === 'remove-photo') {
+    } else if (act === 'pick-pattern') {
+      openPatternPicker(store, {
+        iconId: d.iconId || defaultGarmentIcon(d.category, d.subcategory),
+        colorHex: d.colorHex,
+        pattern: d.pattern,
+        onPick: (pattern) => {
+          d.pattern = pattern;
+          d.patternTouched = true;
+          // «سادة» مش معناها شيل الأيقونة — معناها النقشة اتشالت بس.
+          if (pattern && d.previewUrl) {
+            URL.revokeObjectURL(d.previewUrl);
+            d.photo = null; d.previewUrl = null;
+          }
+          draw();
+        },
+      });
+    } else if (act === 'mode-icon') { d.mode = 'icon'; draw(); }
+    else if (act === 'mode-photo') { d.mode = 'photo'; draw(); }
+    else if (act === 'remove-photo') {
       if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
       d.photo = null; d.previewUrl = null; draw();
     } else if (act === 'default-icon') { d.iconId = null; draw(); }

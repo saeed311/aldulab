@@ -5,6 +5,7 @@
 import {
   medianCutColors, nearestColorName, rgbToHex, rgbToHsl, suggestName,
 } from '../domain/colors.js';
+import { detectPatternFromProfiles, suggestPatternHex } from '../domain/patterns.js';
 
 export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 export const MAX_MAIN_EDGE = 1600;
@@ -108,6 +109,46 @@ export function extractColorsFromCanvas(canvas, customColors) {
   }));
 }
 
+// بروفايلات سطوع للكشف عن نقشة القطعة من نفس كنفاس التحليل (256px):
+// صفوف أفقية + أعمدة رأسية من منطقة الوسط (20%..80% أفقيًا، 25%..75% رأسيًا).
+// نقي الإخراج: {rows, cols} كل واحد مصفوفة بروفايلات من {r,g,b}.
+export function extractProfiles(canvas) {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const x0 = Math.max(0, Math.floor(width * 0.2));
+  const x1 = Math.min(width, Math.ceil(width * 0.8));
+  const y0 = Math.max(0, Math.floor(height * 0.25));
+  const y1 = Math.min(height, Math.ceil(height * 0.75));
+  const stepX = Math.max(1, Math.floor((x1 - x0) / 64));
+  const stepY = Math.max(1, Math.floor((y1 - y0) / 64));
+  const read = (x, y) => {
+    const i = (y * width + x) * 4;
+    return { r: data[i], g: data[i + 1], b: data[i + 2], a: data[i + 3] };
+  };
+  const rows = [];
+  const rowStep = Math.max(1, Math.floor((y1 - y0) / 16));
+  for (let y = y0; y < y1; y += rowStep) {
+    const profile = [];
+    for (let x = x0; x < x1; x += stepX) {
+      const p = read(x, y);
+      if (p.a >= 128) profile.push(p);
+    }
+    if (profile.length >= 8) rows.push(profile);
+  }
+  const cols = [];
+  const colStep = Math.max(1, Math.floor((x1 - x0) / 16));
+  for (let x = x0; x < x1; x += colStep) {
+    const profile = [];
+    for (let y = y0; y < y1; y += stepY) {
+      const p = read(x, y);
+      if (p.a >= 128) profile.push(p);
+    }
+    if (profile.length >= 8) cols.push(profile);
+  }
+  return { rows, cols };
+}
+
 // معالجة ملف صورة كاملة. opts: {subcategory, categoryName, defs, existingNames}
 // لاقتراح اسم أدق؛ بدونها الاسم من اللون وحده ويُعاد توليده في شاشة المراجعة.
 export async function processPhoto(file, opts = {}) {
@@ -146,6 +187,19 @@ export async function processPhoto(file, opts = {}) {
     const analysisCanvas = drawToCanvas(current, analysisSize.width, analysisSize.height);
     const customColors = opts.defs?.colors;
     const colors = extractColorsFromCanvas(analysisCanvas, customColors);
+    // v16: نقشة القطعة من نفس الصورة (خطوط/كاروهات/…) + لون النقشة المقترح
+    // (تاني لون مختلف). كل ده على الجهاز؛ الصورة نفسها ممكن تتفقّد بعدها.
+    const detected = (() => {
+      try {
+        return detectPatternFromProfiles(extractProfiles(analysisCanvas));
+      } catch { return { id: 'none', confidence: 0 }; }
+    })();
+    const primary0 = colors[0];
+    const pattern = {
+      type: detected.id === 'none' ? 'none' : detected.id,
+      confidence: detected.confidence,
+      hex: suggestPatternHex(colors, primary0?.hex),
+    };
 
     const primary = colors[0];
     const suggestedName = primary
@@ -165,6 +219,7 @@ export async function processPhoto(file, opts = {}) {
       height: mainSize.height,
       type: blob.type,
       colors,
+      pattern,
       suggestedName,
       // ثقة ضعيفة: لونان متقاربان يستحقان اختيار المستخدم (ALG-10).
       ambiguous: colors.length >= 2

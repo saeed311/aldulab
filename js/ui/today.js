@@ -9,6 +9,9 @@ import * as repo from '../data/repo.js';
 import * as suggestMod from '../domain/suggest.js';
 import * as common from './common.js';
 import * as animMod from './anim.js';
+import { mannequinHtml } from './mannequin.js';
+import { listOf } from './defs.js';
+import { canonicalStatus, isAvailableStatus } from '../domain/status.js';
 
 const esc = common.esc || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
 const icon = common.icon || (() => '');
@@ -17,25 +20,13 @@ const suggestOutfits = suggestMod.suggestOutfits || (() => ({ outfits: [], missi
 const outfitKeyOf = suggestMod.outfitKey || ((ids) => [...ids].sort().join('|'));
 
 const wid = (i) => i.worldId || i.world;
-const sid = (i) => i.statusId || i.status;
+const sid = (i) => canonicalStatus(i.statusId || i.status);
 
+/* v15: العوالم والمناسبات من ui/defs.js — نفس القوائم اللي شايفها الدولاب. */
 function definitions(store) {
-  const d = store.settings.definitions || store.definitions || {};
-  const list = (kind, fallback) => {
-    const arr = Array.isArray(d) ? d.filter((x) => x.kind === kind && !x.archived)
-      : (d[kind] || d[kind + 's'] || []);
-    const norm = (arr || []).filter((x) => x && !x.archived)
-      .map((x) => ({ id: x.id, label: x.labelAr || x.label || x.name || x.id, icon: x.icon }));
-    return norm.length ? norm : fallback;
-  };
   return {
-    worlds: list('world', [
-      { id: 'outing', label: 'خروج' }, { id: 'home', label: 'بيت' },
-      { id: 'inner', label: 'داخلي' }, { id: 'sport', label: 'ترنجات ورياضي' },
-    ]),
-    occasions: list('occasion', [
-      { id: 'normal', label: 'عادي' }, { id: 'university_work', label: 'جامعة وشغل' }, { id: 'occasion', label: 'مناسبة' },
-    ]),
+    worlds: listOf(store, 'worlds').map((w) => ({ id: w.id, label: w.label, icon: w.icon })),
+    occasions: listOf(store, 'occasions').map((o) => ({ id: o.id, label: o.label })),
   };
 }
 
@@ -52,11 +43,16 @@ function wearStats(store, itemId) {
 }
 
 function normalizeResult(res) {
-  if (Array.isArray(res)) return { outfits: res, missing: [], message: null };
+  if (Array.isArray(res)) return { outfits: res, missing: [], message: null, lockedUnavailable: [], emptyReason: null };
   return {
     outfits: res?.outfits || res?.suggestions || [],
     missing: res?.missing || res?.missingRoles || [],
     message: res?.message || res?.error || null,
+    /* v15: the engine explains WHY it gave up (locked piece unavailable,
+       every combination rejected by the user's rules). Dropping these two
+       turned a precise reason into a vague «ما فيش طقم كامل». */
+    lockedUnavailable: res?.lockedUnavailable || [],
+    emptyReason: res?.emptyReason || null,
   };
 }
 function piecesOf(outfit, store) {
@@ -91,7 +87,8 @@ export async function render(root, store, nav, params = {}) {
   function forgotten() {
     const periods = store.settings.neglectDays || { outing: 21, home: 14, inner: 10, sport: 14 };
     return store.items
-      .filter((i) => sid(i) === 'clean' && !(i.neglectDismissedUntil && i.neglectDismissedUntil > store.today))
+      .filter((i) => isAvailableStatus(sid(i), store.settings.definitions)
+        && !(i.neglectDismissedUntil && i.neglectDismissedUntil > store.today))
       .map((i) => {
         const s = wearStats(store, i.id);
         const period = periods[wid(i)] || 21;
@@ -176,8 +173,9 @@ export async function render(root, store, nav, params = {}) {
         body += `<div class="card notice-card"><p>${esc(result.message)}</p>
           <button type="button" class="btn btn-primary" data-act="retry">جرّب تاني</button></div>`;
       } else if (!main) {
+        const why = result.lockedUnavailable?.[0]?.reason || result.emptyReason;
         body += `<div class="empty-state"><div class="anim-wrap">${anim('ANIM-10')}</div>
-          <p>${worldItems.length ? 'ما فيش طقم كامل يطلع من القطع النظيفة في العالم ده دلوقتي.' : 'ما فيش قطع في العالم ده لسه.'}</p>
+          <p>${worldItems.length ? (why ? esc(why) : 'ما فيش طقم كامل يطلع من القطع النظيفة في العالم ده دلوقتي.') : 'ما فيش قطع في العالم ده لسه.'}</p>
           <button type="button" class="btn btn-primary" data-act="add">ضيف قطعة</button></div>`;
       } else {
         const pieces = piecesOf(main, store);
@@ -186,14 +184,21 @@ export async function render(root, store, nav, params = {}) {
         const score = typeof main.score === 'number' ? Math.round(main.score) : null;
         const worn = state.wornKey === key;
         const fb = (store.settings.feedback || {})[key];
+        /* v16: الطقم على مانيكان زي شخص لابسه — الجاكيت المفتوح فوق اللي
+           تحته — بدل صف أيقونات مفكوكة. سبب واحد قصير بدل جملتين فوق الرسم،
+           والتفصيل الكامل في «ليه كده؟» عند الطلب. */
         body += `
         <article class="card ticket outfit-ticket${reveal ? ' outfit-reveal swap-in' : ''}" data-motion="outfit-reveal" aria-label="طقم النهاردة المقترح">
           ${reveal ? `<div class="anim-wrap">${anim('ANIM-12')}</div>` : ''}
+          <div class="outfit-top">
+            <div class="outfit-hero">${mannequinHtml(pieces, { size: 'lg', label: 'طقم النهاردة على مانيكان' })}</div>
+            <div class="outfit-scoreband">
+              ${score != null ? `<div class="score"><span class="score-value num">${score}</span><span class="score-max num">/ 100</span><span class="score-label">درجة الاقتراح</span></div>` : '<span></span>'}
+              ${reasons[0] ? `<p class="outfit-reason">${esc(reasons[0])}</p>` : ''}
+              ${reasons.length > 1 ? `<button type="button" class="btn btn-tertiary btn-ghost why-btn" data-act="why">ليه كده؟</button>` : ''}
+            </div>
+          </div>
           <div class="ticket-pieces" style="--piece-count:${Math.max(pieces.length, 1)}">${pieces.map(pieceHtml).join('')}</div>
-          ${score != null || reasons.length ? `<div class="score-row">
-            ${score != null ? `<div class="score"><span class="score-value num">${score}</span><span class="score-max num">/ 100</span><span class="score-label">درجة الاقتراح</span></div>` : ''}
-            ${reasons.length ? `<div class="score-reasons">${reasons.map((r) => `<p>${esc(r)}</p>`).join('')}</div>` : ''}
-          </div>` : ''}
         </article>
         <div class="action-bar">
           <button type="button" class="btn btn-primary" data-act="wear" data-key="${esc(key)}" ${worn ? 'disabled' : ''}>
@@ -265,15 +270,20 @@ export async function render(root, store, nav, params = {}) {
   }
 
   async function wearMain() {
-    const cur = root._main;
-    if (!cur) return;
-    const ids = cur.pieces.map((p) => p.item.id);
-    const dup = store.wearLog.some((w) => w.date === store.today && (w.worldId || w.world) === state.world
-      && outfitKeyOf(w.itemIds || []) === outfitKeyOf(ids));
-    if (dup && !(await store.confirm({
-      title: 'سجلت الطقم ده النهاردة قبل كده',
-      body: 'تسجله مرة تانية؟', confirmLabel: 'سجّله تاني',
-    }))) return;
+    /* v15: double-tap guard. Two fast taps used to run addWear twice before
+       the first redraw, logging the same outfit twice with no confirm. */
+    if (wearMain.busy) return;
+    wearMain.busy = true;
+    try {
+      const cur = root._main;
+      if (!cur) return;
+      const ids = cur.pieces.map((p) => p.item.id);
+      const dup = store.wearLog.some((w) => w.date === store.today && (w.worldId || w.world) === state.world
+        && outfitKeyOf(w.itemIds || []) === outfitKeyOf(ids));
+      if (dup && !(await store.confirm({
+        title: 'سجلت الطقم ده النهاردة قبل كده',
+        body: 'تسجله مرة تانية؟', confirmLabel: 'سجّله تاني',
+      }))) return;
     const rec = await repo.addWear({
       date: store.today, world: state.world, worldId: state.world,
       itemIds: ids, outfitId: cur.outfit.outfitId || null, source: 'suggestion',
@@ -317,6 +327,9 @@ export async function render(root, store, nav, params = {}) {
       }
       if (chosen.size) { await store.refresh(); draw(); store.toast('اتعلّمت القطع إنها تحتاج غسيل'); }
     });
+    } finally {
+      wearMain.busy = false;
+    }
   }
 
   function swapSheet(itemId, role) {
@@ -387,7 +400,25 @@ export async function render(root, store, nav, params = {}) {
       if (root._main) state.excluded.add(root._main.key);
       draw(true);
     } else if (act === 'wear') wearMain();
-    else if (act === 'fb') {
+    else if (act === 'why') {
+      /* v16: «ليه كده؟» — كل الأسباب وتفصيل الدرجة في ورقة عند الطلب بدل
+         ما ياخدوا مساحة فوق الطقم. */
+      const cur = root._main;
+      if (!cur) return;
+      const reasons = Array.isArray(cur.outfit.reasons) ? cur.outfit.reasons : [];
+      const partsLabels = { neglect: 'إنقاذ المنسي', antiRepeat: 'منع التكرار', repeat: 'منع التكرار', color: 'تناسق الألوان', colors: 'تناسق الألوان', context: 'ملاءمة السياق', preferences: 'تفضيلاتك' };
+      const parts = cur.outfit.components && typeof cur.outfit.components === 'object'
+        ? Object.entries(cur.outfit.components).filter(([, v]) => typeof v === 'number') : [];
+      const sheet = store.openSheet(`
+        <h2 class="section-title sheet-title">ليه الطقم ده؟</h2>
+        ${reasons.length ? `<ul class="stack-list">${reasons.map((r) => `<li class="tip-row">${icon('sparkle')}<span>${esc(r)}</span></li>`).join('')}</ul>`
+          : '<p class="muted">الاقتراح اتبنى على القطع النظيفة الأقل لبسًا، من غير أسباب إضافية.</p>'}
+        ${parts.length ? `<div class="section-head"><h3 class="field-label">تفصيل الدرجة</h3></div>
+          <div class="card">${parts.map(([k, v]) => `<div class="list-row"><span class="grow">${esc(partsLabels[k] || k)}</span><strong class="num">${Math.round(v)}</strong></div>`).join('')}</div>` : ''}
+        <p class="hint">الدرجة بتتحسب من أوزانك في الإعدادات، وبتتغير كل يوم حسب اللي اتلبس.</p>
+        <div class="sheet-actions"><button type="button" class="btn btn-secondary btn-block" data-why-close>تمام</button></div>`);
+      sheet.el.querySelector('[data-why-close]').addEventListener('click', () => sheet.close());
+    } else if (act === 'fb') {
       const feedback = { ...(store.settings.feedback || {}) };
       feedback[key] = feedback[key] === btn.dataset.v ? undefined : btn.dataset.v;
       if (!feedback[key]) delete feedback[key];

@@ -147,6 +147,8 @@
   transition: transform var(--dur-press) var(--ease-out),
               background-color var(--dur-state) var(--ease-out); }
 .icon-btn:active { transform: scale(.98); background: var(--surface-2); }
+.icon-btn[disabled], .icon-btn[aria-disabled="true"] {
+  color: var(--muted); opacity: .4; cursor: default; pointer-events: none; }
 .icon-btn-sm { width: 40px; height: 40px; flex: 0 0 auto;
   display: grid; place-items: center; border-radius: var(--radius-pill);
   color: var(--muted); background: var(--surface-2);
@@ -174,6 +176,11 @@
 .action-bar .btn-secondary, .action-bar .btn-outline,
 .action-bar-row .btn-secondary, .action-bar-row .btn-outline { flex: 0 1 auto; }
 .action-bar :is(button, a, input, select, textarea, label) { pointer-events: auto; }
+/* v15: content that scrolls under the sticky bar was sliced mid-line at its
+   top edge. A short gradient makes the hand-off read as a fade, not a cut. */
+.action-bar::before { content: ""; position: absolute; inset-inline: 0;
+  bottom: 100%; height: 26px; pointer-events: none;
+  background: linear-gradient(to top, var(--bg), transparent); }
 .action-bar-note { pointer-events: none; flex: 1 1 100%; font-size: var(--text-small);
   color: var(--muted); text-align: center; }
 @media (min-width: 768px) {
@@ -187,7 +194,7 @@
 .segmented-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
 .segmented-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
 .segmented-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row; }
-.segmented > button { min-width: 0; min-height: 40px; padding-inline: 6px;
+.segmented > button { min-width: 0; min-height: 44px; padding-inline: 6px;
   display: flex; align-items: center; justify-content: center; gap: 6px;
   border-radius: var(--radius-field); color: var(--muted);
   font-size: var(--text-small); font-weight: 600; line-height: 1.35;
@@ -235,6 +242,7 @@
   border-radius: var(--radius-card); padding-inline: var(--space-4);
   overflow: hidden; }
 .group-card > .list-row { padding-inline: 0; }
+.group-card > .list-row:focus-visible { outline-offset: -5px; }
 
 /* ---------- Garment tiles & pieces ---------- */
 .grid-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -286,7 +294,10 @@
 .garment-art svg { width: 94%; height: auto; overflow: visible; }
 .garment-art .g-body :is(path, circle, rect, ellipse) { fill: var(--garment);
   stroke: var(--ink); stroke-opacity: .68; stroke-width: 2.8;
-  stroke-linejoin: round; stroke-linecap: round; }
+  stroke-linejoin: round; stroke-linecap: round;
+  /* v16: الستروك تحت التعبئة — مع fill=url(#pattern) كان يرسم إطار رمادي
+     واسع حوالين القماش بدل حافة رفيعة. */
+  paint-order: stroke; }
 .garment-art .g-body .g-line { fill: none; stroke: var(--garment-detail);
   stroke-opacity: .5; stroke-width: 2.2; }
 .garment-art .g-body .g-stitch { fill: none; stroke: var(--accent);
@@ -300,6 +311,64 @@
 .garment-art .g-body .g-ink { fill: var(--garment-dark); }
 .garment-art .g-body .g-lace { fill: none; stroke: var(--garment-detail);
   stroke-opacity: .85; stroke-width: 3.2; }
+/* v16: نقشة القطعة — جسم الرسم يتعبأ بـ<pattern> (خطوط/كاروهات…) بلون النقشة،
+   والتفاصيل المحفورة (g-line) تخف عشان ما تزحمش النقشة. */
+.garment-art.has-pattern .g-body > :is(path, circle, rect, ellipse):not(.g-line):not(.g-stitch):not(.g-dot):not(.g-shade):not(.g-hi):not(.g-sole):not(.g-ink):not(.g-lace) { fill: var(--garment-pattern-fill);
+  /* مع النقشة الحافة الرفيعة بترسم فوق القماش (إطار رفيع)، مش تحته */
+  paint-order: normal; stroke-width: 1.4; stroke-opacity: .4; }
+.garment-art.has-pattern .g-body .g-line { stroke-opacity: .32; }
+.garment-art.has-pattern .g-body .g-shade { fill-opacity: .4; }
+.garment-art.has-pattern .g-body .g-hi { fill-opacity: .45; }
+
+/* v17: عمق خفيف للأيقونة على المؤشر الدقيق — ميل 3D بلين ضحل ورفعة ظل
+   ملوّنة بسيطة، فالنص المسطح يبان كقطعة ورق متلوية. اللمس ما بياخدهاش
+   (الـJS بوّبها على pointer:fine)، وتقليل الحركة بيلغيها بالكامل. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .garment-art { transition: transform var(--dur-state) var(--ease-out); }
+  .garment-art.is-tilting { overflow: visible;
+    transform: perspective(560px) rotateX(var(--tilt-x, 0deg))
+      rotateY(var(--tilt-y, 0deg)) scale(1.03);
+    filter: drop-shadow(0 7px 9px rgb(33 30 69 / .16)); }
+}
+
+/* v16: نقشة القطعة في ورقة الاختيار — معاينة كبيرة وسط الورقة */
+.pattern-preview { display: block; width: 100%; max-width: 220px; margin-inline: auto; }
+.pattern-preview .garment-art { aspect-ratio: 4 / 3; }
+
+/* v16: المانيكان — شخصية بلون القطع المختارة ونقشاتها؛ ترتيب الطبقات في
+   الرسم بيحكي اللبس الحقيقي (جاكيت مفتوح فوق بلوفر، بنطلون فوق الجزم). */
+.mannequin { display: grid; place-items: center; width: 100%; }
+.mannequin svg { width: 100%; height: auto; display: block; overflow: visible; }
+.mannequin-sm { max-width: 92px; }
+.mannequin-md { max-width: 150px; }
+.mannequin-lg { max-width: 216px; margin-inline: auto; }
+.mannequin .mq-floor { fill: var(--border); fill-opacity: .3; }
+.mannequin .mq-skin :is(path, rect, circle, ellipse) {
+  fill: var(--surface-2); stroke: var(--ink); stroke-opacity: .3; stroke-width: 1.6; }
+.mannequin svg > g:not(.mq-skin) :is(path, rect, circle, ellipse):not(.mq-cut):not(.mq-shade) {
+  stroke: var(--ink); stroke-opacity: .5; stroke-width: 2.2; stroke-linejoin: round; }
+.mannequin .mq-cut { fill: var(--garment-dark); fill-opacity: .75; }
+.mannequin .mq-shade { fill: var(--garment-dark); fill-opacity: .55; }
+
+/* v17: مانيكان بيلبس نفسه — الطبقات بتنزل مكانها بالترتيب (سفلية ثم علوية
+   ثم الجاكيت ثم الإكسسوار) بنفس ساعة الحركة، من غير ما تحبس المحتوى. */
+@media (prefers-reduced-motion: no-preference) {
+  .mannequin.mq-dress { animation: mq-reveal 520ms var(--ease-out) backwards; }
+  .mannequin .mq-layer { animation: mq-dress 460ms var(--ease-out) backwards;
+    animation-delay: calc(var(--mq-i, 0) * 90ms); transform-box: fill-box;
+    transform-origin: 50% 0%; }
+  @keyframes mq-dress {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: none; } }
+  @keyframes mq-reveal { from { opacity: 0; } }
+}
+
+/* اليوم وتفاصيل الطقم: مانيكان جنب التفاصيل بدل ما ياخد سطر لوحده */
+.outfit-stage { display: flex; gap: var(--space-3); align-items: center; }
+.outfit-stage .outfit-stage-figure { flex: 0 0 40%; max-width: 168px; }
+.outfit-stage .outfit-stage-body { flex: 1 1 auto; min-width: 0; }
+.outfit-card-figure { display: flex; gap: var(--space-3); align-items: center; }
+.outfit-card-figure .mannequin { flex: 0 0 78px; }
 .garment-dot { display: none; } /* v11: dot lives in .tile-meta, not on art */
 .tile-tray .garment-art, .tile-photo .garment-art { position: absolute;
   inset: 0; aspect-ratio: auto; border-radius: 0; }
@@ -312,13 +381,15 @@
   grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
   align-items: start; }
 .piece { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.piece-role { font-size: var(--text-badge); font-weight: 700; color: var(--muted);
+.piece-role { font-size: var(--text-small); font-weight: 700; color: var(--muted);
   text-align: center; }
 .piece-name, .today-piece-name { display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; text-align: center;
   font-size: var(--text-small); font-weight: 600; line-height: 1.45;
   min-height: 2.9em; }
-.piece-actions { display: flex; justify-content: center; gap: var(--space-2); }
+.piece-actions { display: flex; justify-content: center; gap: var(--space-1);
+  flex-wrap: wrap; min-width: 0; }
+.piece-actions .icon-btn { width: 44px; height: 44px; min-width: 0; }
 .piece-row { display: flex; gap: var(--space-3); overflow-x: auto;
   padding-block: var(--space-1); scroll-snap-type: x proximity;
   scrollbar-width: none; }
@@ -403,7 +474,7 @@ button.list-row:active, a.list-row:active { transform: scale(.98); }
 .active-filters { display: flex; gap: 6px; overflow-x: auto;
   scrollbar-width: none; padding-block: 2px; }
 .active-filters::-webkit-scrollbar { display: none; }
-.active-filters .chip { min-height: 40px; background: var(--primary-soft);
+.active-filters .chip { min-height: 44px; background: var(--primary-soft);
   border-color: var(--primary); color: var(--ink); font-weight: 600; }
 .filter-group { margin-block-end: var(--space-4); }
 .filter-group > h3 { font-size: var(--text-small); font-weight: 700;
@@ -503,6 +574,9 @@ body:not(.fab-off) .toast-host, body:not(.fab-off) .update-banner {
   bottom: calc(var(--nav-h) + 88px + env(safe-area-inset-bottom)); }
 body.sheet-open .toast-host { bottom: auto;
   top: calc(var(--header-h) + 12px + env(safe-area-inset-top)); }
+/* The update banner sits above sheets (z 65 vs 50); while a sheet is open
+   its buttons would intercept taps aimed at the sheet, so it steps aside. */
+body.sheet-open .update-banner { display: none; }
 .toast, .toast-card { pointer-events: none; display: flex; align-items: center;
   gap: var(--gap-row); max-width: 520px; width: 100%; margin-inline: auto;
   min-height: 56px; padding: var(--space-2) var(--space-4);
@@ -547,8 +621,11 @@ body.sheet-open .toast-host { bottom: auto;
 /* ---------- Stats & calendar ---------- */
 .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3); }
+/* v17: كارت خامس لوحده بياخد العرض كله بدل ما يسيب فجوة جنبه */
+.stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 768px) {
-  .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat-card:last-child:nth-child(odd) { grid-column: auto; } }
 .stat-card { background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-card); padding: var(--space-4); }
 .stat-num { font-size: var(--text-26); font-weight: 700; line-height: 1.35;
@@ -558,7 +635,7 @@ body.sheet-open .toast-host { bottom: auto;
   font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--muted); font-size: var(--text-small); font-weight: 600; }
 .bar-row { display: grid; align-items: center; gap: var(--gap-row);
-  grid-template-columns: minmax(0, 7em) minmax(0, 1fr) 3ch;
+  grid-template-columns: minmax(0, 7em) minmax(0, 1fr) max-content;
   min-height: var(--touch); font-size: var(--text-small); }
 .bar-track { height: 12px; border-radius: var(--radius-pill);
   background: var(--surface-2); overflow: hidden; }
@@ -582,6 +659,9 @@ body.sheet-open .toast-host { bottom: auto;
   width: 6px; height: 6px; border-radius: var(--radius-pill);
   background: var(--accent-bright); }
 .cal-day.today { border: 2px solid var(--primary); font-weight: 700; }
+.cal-day[aria-pressed="true"], .cal-day.is-selected {
+  background: var(--primary-soft); border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary); font-weight: 700; }
 .cal-day.outside { opacity: .45; }
 
 /* ---------- ANIM-01..12 part motion (refined: anticipation/settle,
@@ -640,7 +720,8 @@ body.sheet-open .toast-host { bottom: auto;
   button.list-row:active, a.list-row:active, .swatch:active,
   .icon-choice:active, .toast-action:active, .toast-close:active {
     transform: none; }
-  .sheet, .sheet-wrap.closing .sheet { animation: fade-in 140ms ease-out both; }
+  .sheet { animation: fade-in 140ms ease-out both; }
+  .sheet-wrap.closing .sheet { animation: fade-out 140ms ease-out both; }
   .toast, .toast-card, .toast.closing, .toast-card.closing {
     animation: fade-in 140ms ease-out both; }
   .anim-svg [class*="part-"] { animation: none; }
@@ -660,15 +741,35 @@ body.sheet-open .toast-host { bottom: auto;
 .segmented-wrap > button, .segmented-wrap .segmented-option {
   flex: 1 1 28%; min-height: 44px; }
 .section-head { margin-block-start: var(--section-gap); }
+/* v17: الأدوار المتكررة في الكروت بتستلم المسافة من الأب — مش من نفسها */
+.field > .section-head,
+.card > .section-head:first-child,
+.ticket > .section-head:first-child { margin-block-start: 0; }
+.card > .field:last-child { margin-block-end: 0; }
 .section-head .section-title { margin-block-start: 0; }
 .today-date { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Outfit ticket pieces: equal columns via --piece-count, reveal stagger
    capped by --i (40ms steps, spec outfit reveal 380ms). */
 .outfit-ticket { margin-block-start: var(--space-3); }
-.ticket-pieces { display: grid; gap: var(--space-3); align-items: start;
-  grid-template-columns: repeat(var(--piece-count, 3), minmax(0, 1fr)); }
-.ticket-piece { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+/* v16: صف قطع الطقم بقى شريط أمرار (filmstrip) مش شبكة أعمدة مضغوطة —
+   مع 4 قطع على 320px كانت أزرار القفل/التبديل (40px×2) أعرض من العمود
+   وتركب فوق بعض. كل قطعة عرض ثابت مريح، والتمرير للباقي. */
+.ticket-pieces { display: flex; gap: var(--space-3); align-items: start;
+  overflow-x: auto; padding-block: var(--space-1);
+  scrollbar-width: none; scroll-snap-type: x proximity; }
+.ticket-pieces::-webkit-scrollbar { display: none; }
+.ticket-piece { flex: 0 0 92px; min-width: 0; display: flex;
+  flex-direction: column; gap: 6px; scroll-snap-align: start; }
+.ticket-piece > * { min-width: 0; max-width: 100%; }
+.ticket-piece .piece-name { overflow-wrap: anywhere; }
+/* كارت الطقم في القائمة: يعرض كل القطع دفعة واحدة (لف) مش أمرار — ده كارت
+   للنظرة السريعة جنب المانيكان، مش مساحة تفاعل. */
+.outfit-card-figure .ticket-pieces { flex-wrap: wrap; overflow: visible;
+  -webkit-mask-image: none; mask-image: none; justify-content: center; }
+/* v17: قطعة رابعة لوحدها في سطر تتمركز — شكل هرمي متوازن مش يتيمة على الشمال */
+.outfit-card-figure .ticket-piece { flex: 0 0 62px; }
+.outfit-card-figure .piece-name { font-size: var(--text-12); min-height: 0; }
 .outfit-reveal .reveal-item { animation: rise-in 380ms var(--ease-out) backwards;
   animation-delay: calc(min(var(--i, 0), 7) * 40ms); }
 .piece-tray { position: relative; display: block; width: 100%;
@@ -697,6 +798,22 @@ body.sheet-open .toast-host { bottom: auto;
 .score-reasons { flex: 1 1 180px; min-width: 0; color: var(--muted);
   font-size: var(--text-small); line-height: 1.55;
   display: flex; flex-direction: column; gap: 2px; }
+/* v16: اليوم — مانيكان الطقم جنب الدرجة والسبب القصير، وكل قطعة واقفالاتها
+   تحته. التفصيل الكامل في «ليه كده؟». */
+.outfit-top { display: flex; align-items: center; gap: var(--space-3); }
+.outfit-hero { flex: 0 0 118px; display: grid; place-items: center; }
+.outfit-hero .mannequin { width: 118px; }
+.outfit-scoreband { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+  gap: 4px; align-items: flex-start; }
+.outfit-scoreband .score { flex-wrap: wrap; }
+.outfit-scoreband .outfit-reason { font-size: var(--text-body); color: var(--muted);
+  line-height: 1.5; }
+.outfit-scoreband .why-btn { min-height: 44px; }
+.outfit-reason { color: var(--muted); font-size: var(--text-body);
+  line-height: 1.55; }
+.why-btn { padding-inline: 0; min-height: 44px; color: var(--primary);
+  font-weight: 700; }
+.outfit-stage-body .score { flex-wrap: wrap; }
 
 /* Feedback + alternatives */
 .feedback-label { font-weight: 600; font-size: var(--text-small); }
@@ -704,7 +821,9 @@ body.sheet-open .toast-host { bottom: auto;
   color: var(--ink); font-weight: 700; }
 .alt-list { display: flex; flex-direction: column; gap: var(--space-3); }
 .alt-card { display: flex; align-items: center; gap: var(--space-3);
-  flex: none; }
+  flex: none; flex-wrap: wrap; }
+.alt-card .alt-body { flex: 1 1 100%; }
+.alt-card .btn { flex: 1 1 100%; }
 .alt-thumbs { display: flex; gap: 6px; flex: 0 0 auto; }
 .alt-body { flex: 1 1 auto; min-width: 0; display: flex;
   flex-direction: column; gap: 2px; }
@@ -766,6 +885,11 @@ body.sheet-open .toast-host { bottom: auto;
   border-radius: var(--radius-field); padding: var(--space-2) var(--space-4);
   margin-block-end: var(--space-3); line-height: 1.5; }
 .bulk-bar { align-items: center; }
+/* v15: on desktop the sticky bottom action bar covered the last 18px of the
+   outfit ticket on first paint. Above tablet it simply sits in the flow. */
+@media (min-width: 1024px) {
+  .action-bar { position: static; pointer-events: auto; }
+}
 .bulk-count { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
 .filter-group-title { font-size: var(--text-small); font-weight: 700;
   color: var(--muted); margin-block-end: var(--space-2); }
@@ -791,10 +915,14 @@ body.sheet-open .toast-host { bottom: auto;
 .item-screen .fact-grid { margin-block-start: var(--space-4); }
 .visual-note { margin-block-end: var(--space-3); line-height: 1.55; }
 .visual-actions { display: grid; gap: var(--space-3);
-  grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .photo-actions { display: flex; flex-direction: column; gap: var(--space-2);
   margin-block-start: var(--space-3); }
 .file-btn { justify-content: flex-start; cursor: pointer; }
+/* v15 a11y: the real <input type=file>/<input type=color> is sr-only inside
+   the label. Without this, keyboard users get no visible focus at all. */
+.file-btn:focus-within, .swatch:focus-within {
+  outline: 3px solid var(--focus); outline-offset: 2px; }
 .strip { display: flex; gap: var(--space-3); overflow-x: auto;
   padding-block: var(--space-1); scrollbar-width: none;
   scroll-snap-type: x proximity; }
@@ -886,12 +1014,13 @@ body.sheet-open .toast-host { bottom: auto;
    to 3+2 equal rows instead of clipping «ترنجات ورياضي». */
 @media (max-width: 480px) {
   .segmented:has(> :nth-child(4)) > button {
-    font-size: var(--text-12); padding-inline: 2px; }
+    font-size: var(--text-12); padding-inline: 2px;
+    white-space: normal; line-height: 1.2; padding-block: 2px; }
   .segmented:has(> :nth-child(5)) {
     grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: row;
     height: auto; }
   .segmented:has(> :nth-child(5)) > button { grid-column: span 2;
-    min-height: 40px; }
+    min-height: 44px; }
   .segmented:has(> :nth-child(5)) > button:nth-child(4),
   .segmented:has(> :nth-child(5)) > button:nth-child(5) {
     grid-column: span 3; }
@@ -932,3 +1061,9 @@ body.sheet-open .toast-host {
   color: var(--bg); font-size: 20px; line-height: 1;
   transition: transform var(--dur-press) var(--ease-out); }
 .update-banner-close:active { transform: scale(.98); }
+/* v17: البانر والتوست بيتقابلوا — البانر يطلع فوق التوست بدل ما يغطي «تراجع» */
+body:has(.toast, .toast-card) .update-banner {
+  bottom: calc(var(--nav-h) + 92px + env(safe-area-inset-bottom)); }
+body:has(.toast, .toast-card):has(.action-bar) .update-banner {
+  bottom: calc(var(--nav-h) + 164px + env(safe-area-inset-bottom)); }
+.update-banner.closing { animation: toast-out var(--dur-toast-out) var(--ease-in) both; }

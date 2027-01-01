@@ -38,20 +38,29 @@ export function routeKind(prev, next, tabScreens) {
  * and in the WAAPI fallback below.
  */
 export async function routeTransition(kind, update, rootEl) {
+  /* rootEl may be a getter: main.js swaps #screen-root for a fresh node
+     inside update(), so the element has to be resolved AFTER the update —
+     animating the pre-update node hit a detached element (hard cut). */
+  const resolve = () => (typeof rootEl === 'function' ? rootEl() : rootEl);
   if (kind === 'none' || reducedMotion()) {
-    if (kind !== 'none' && reducedMotion() && rootEl?.animate) {
-      await update();
-      rootEl.animate([{ opacity: 0 }, { opacity: 1 }],
-        { duration: 140, easing: 'ease-out' });
-      return;
-    }
+    const reduced = kind !== 'none' && reducedMotion();
     await update();
+    const el = resolve();
+    if (reduced && el?.animate) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }],
+        { duration: 140, easing: 'ease-out' });
+    }
     return;
   }
   if (typeof document !== 'undefined' && document.startViewTransition) {
     document.documentElement.dataset.route = kind;
     try {
       const vt = document.startViewTransition(async () => { await update(); });
+      /* v15: rapid taps start a second transition while the first is still
+         running; the browser then rejects vt.ready with "Transition was
+         skipped". Only vt.finished was handled, so the rejection surfaced as
+         a page error. Handle both. */
+      vt.ready?.catch?.(() => {});
       await vt.finished.catch(() => {});
     } catch {
       /* update already ran inside the transition callback */
@@ -61,7 +70,7 @@ export async function routeTransition(kind, update, rootEl) {
     return;
   }
   await update();
-  enterFallback(kind, rootEl);
+  enterFallback(kind, resolve());
 }
 
 function enterFallback(kind, el) {

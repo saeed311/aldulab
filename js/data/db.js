@@ -1,7 +1,9 @@
 // IndexedDB: فتح وترحيلات ومعاملات وأخطاء تخزين (§9، DATA-01/12/14/23).
 // المخازن: items/photos/outfits/wearLog/rules/settings/meta.
 
-export const DB_NAME = 'aldulab';
+// اسم القاعدة. الـoverride عبر globalThis موجود للاختبارات فقط (كل اختبار
+// بيفتح قاعدة معزولة)؛ التطبيق نفسه مابيحطش القيمة دي أبدًا.
+export const DB_NAME = globalThis.__ALDULAB_DB_NAME__ || 'aldulab';
 export const DB_VERSION = 1;
 export const STORES = ['items', 'photos', 'outfits', 'wearLog', 'rules', 'settings', 'meta'];
 
@@ -85,6 +87,10 @@ export function openDb() {
       reject(wrapError(request.error));
     };
     request.onblocked = () => {
+      /* v15: reset the cached promise — it used to stay rejected forever, so
+         every later open failed with the same stale error even after the
+         other window closed. */
+      dbPromise = null;
       reject(new StorageError('فيه نافذة تانية مفتوحة للدولاب مانعة تحديث البيانات. اقفل النوافذ التانية وافتح التطبيق من جديد.'));
     };
   });
