@@ -24,10 +24,11 @@ const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي�
 const ROLE_LABEL = { top: 'علوي', bottom: 'سفلي', one: 'قطعة واحدة', outer: 'طبقة خارجية', shoes: 'حذاء', inner_top: 'داخلي علوي', inner_bottom: 'داخلي سفلي', socks: 'شراب', accessory: 'إكسسوار' };
 const ICON_CHOICES = ['t-shirt', 'pants', 'sneaker', 'coat-hanger', 'watch', 'briefcase', 'house', 'shield-check', 'wind', 'tag', 'palette', 'sun', 'moon', 'heart', 'check-circle', 'drop', 'arrows-clockwise', 'scissors', 'swap', 'archive', 'stack', 'chart-bar', 'bell', 'sliders-horizontal', 'gear-six', 'sunglasses', 'baseball-cap', 'backpack', 'sparkle', 'ruler', 'needle'];
 
+/* v18: أسماء الأقسام بلغة المستخدم (المفاتيح زي ما هي للبيانات) */
 const SECTIONS = [
-  ['worlds', 'العوالم'], ['categories', 'الفئات'], ['colors', 'الألوان'],
-  ['seasons', 'المواسم'], ['occasions', 'المناسبات'], ['statuses', 'الحالات'],
-  ['formalityLabels', 'درجات الرسمية'], ['customFields', 'الحقول المخصصة'], ['templates', 'القوالب'],
+  ['worlds', 'أماكن اللبس'], ['categories', 'أنواع الهدوم'], ['colors', 'الألوان'],
+  ['seasons', 'المواسم'], ['occasions', 'المناسبات'], ['statuses', 'القطعة فين دلوقتي؟'],
+  ['formalityLabels', 'رسمية قد إيه'], ['customFields', 'خانات زيادة'], ['templates', 'قوالب الأطقم'],
 ];
 const SECTION_LABEL = Object.fromEntries(SECTIONS);
 
@@ -82,7 +83,17 @@ export function render(root, store, nav, params = {}) {
   const alias = { backup: 'backup', rules: 'rules', flexibility: 'flex', flex: 'flex', customize: 'flex', weights: 'weights', appearance: 'appearance', theme: 'appearance', rotation: 'rotation', about: 'about', hub: 'hub' };
   if (params.section && alias[params.section]) S.section = alias[params.section];
   if (params.flexSection && SECTION_LABEL[params.flexSection]) { S.section = 'flex'; S.flexSection = params.flexSection; }
+  lastRoot = root; lastStore = store; lastNav = nav;
   draw(root, store, nav);
+}
+
+// v18: الفتح من الجير أو التاب = القائمة دايماً (كان بيفتح آخر قسم زاره ويفضل
+// عالق هناك)، وزرار الرجوع في الهيدر بيرجع خطوة لبرّه (قسم → قائمة → اليوم).
+let lastRoot = null; let lastStore = null; let lastNav = null;
+export function atHub() { return S.section === 'hub'; }
+export function goHub() {
+  S.section = 'hub'; S.msg = ''; S.editing = null; S.flexSection = null;
+  if (lastRoot) draw(lastRoot, lastStore, lastNav);
 }
 
 function draw(root, store, nav) {
@@ -92,6 +103,13 @@ function draw(root, store, nav) {
   };
   (views[S.section] || drawHub)(root, store, nav);
   store.fillPhotos?.(root);
+  // v18: زرار رجوع الهيدر يفضل ظاهر في الأقسام الفرعية ويرجع للقائمة،
+  // مش يخرج من الإعدادات كلها ويسيب المستخدم تايه.
+  document.body.classList.toggle('settings-sub', S.section !== 'hub');
+  const hdrBack = document.getElementById('hdr-back');
+  if (hdrBack && document.body.contains(root) && !document.body.classList.contains('onboarding')) {
+    hdrBack.hidden = S.section === 'hub';
+  }
 }
 function backBtn() {
   return `<button type="button" class="btn btn-ghost back-btn" data-nav="hub">${safe(() => icon('caret-right'), '')} رجوع للإعدادات</button>`;
@@ -118,19 +136,23 @@ function drawHub(root, store, nav) {
   const defs = getDefs(store);
   const defCount = SECTIONS.reduce((n, [k]) => n + defList(store, k).length, 0);
   const themeLabel = { light: 'فاتح', dark: 'داكن', system: 'حسب النظام' }[store.settings.theme] || 'فاتح';
+  /* v18: قائمة بلغة المهام — كل صف يقول نتيجته بلغة المستخدم مش اسم
+     النظام الداخلي. الأقسام نفسها ما اتغيرتش. */
   const groups = [
-    ['التجربة', [
-      ['appearance', 'palette', 'المظهر والصوت', `الثيم ${themeLabel} · لون التمييز · أصوات خفيفة ${store.settings.sound ? 'شغالة' : 'مقفولة'}`],
-      ['rotation', 'arrows-clockwise', 'التدوير والتذكير', 'فترات الإهمال وقوة منع التكرار والتذكير الصباحي'],
+    ['الاقتراح على ذوقك', [
+      ['weights', 'chart-bar', 'إيه الأهم في الاقتراح؟', 'المنسي والتكرار والألوان والمناسبة وذوقك'],
+      ['rules', 'shield-check', 'قواعدي أنا', `زي «ممنوع أسود مع بني» — ${arr(store.rules).length} قاعدة شغالة`],
     ]],
-    ['الاقتراح والتخصيص', [
-      ['rules', 'shield-check', 'قواعدي', `${arr(store.rules).length} قاعدة شخصية شغالة على الاقتراح`],
-      ['flex', 'sliders-horizontal', 'خصّص الدولاب', `العوالم والفئات والألوان والحالات والحقول والقوالب (${defCount} تعريف)`],
-      ['weights', 'chart-bar', 'أوزان الاقتراح', 'إنقاذ المنسي ومنع التكرار والألوان والسياق وتفضيلاتك'],
+    ['دولابك', [
+      ['flex', 'sliders-horizontal', 'التصنيفات والأسماء', 'أماكن اللبس وأنواع الهدوم والألوان والقوالب'],
+      ['rotation', 'arrows-clockwise', 'الغسيل والتذكير', 'بعد قد إيه نعتبر القطعة منسية، والتذكير الصباحي'],
     ]],
-    ['البيانات', [
-      ['backup', 'archive', 'النسخ الاحتياطي', `آخر نسخة: ${fmtWhen(store.settings.lastBackupAt)}`],
-      ['about', 'info', 'عن التطبيق', 'حدود الأتمتة بصدق والتراخيص والإصدار'],
+    ['بياناتك', [
+      ['backup', 'archive', 'احفظ نسخة من بياناتك', `آخر نسخة: ${fmtWhen(store.settings.lastBackupAt)}`],
+      ['about', 'info', 'عن التطبيق', 'بيعمل إيه ومش بيعمل إيه — والإصدار'],
+    ]],
+    ['الشكل والصوت', [
+      ['appearance', 'palette', 'شكل التطبيق وصوته', `فاتح/داكن/حسب الموبايل · لون اللمسات · أصوات ${store.settings.sound ? 'شغالة' : 'مقفولة'}`],
     ]],
   ];
   root.innerHTML = `
@@ -440,20 +462,30 @@ function drawBackup(root, store, nav) {
       const blob = new Blob([payload], { type: 'application/json' });
       const name = built?.filename || `aldulab-backup-${new Date().toISOString().slice(0, 10)}.json`;
       const file = new File([blob], name, { type: 'application/json' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'نسخة الدولاب الاحتياطية' });
-      } else {
+      /* v18: لو المشاركة رفضت (صلاحية/متاحش) بننزّل الملف عادي — قبل كده
+         كان بيقف برسالة «امسح مساحة» والسبيب مش من المساحة أصلًا. */
+      const download = () => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url; a.download = name; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
+      };
+      let shared = false;
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'نسخة الدولاب الاحتياطية' }); shared = true; }
+        catch (err) { if (err?.name === 'AbortError') return; download(); }
+      } else {
+        download();
       }
       await persist(store, 'lastBackupAt', Date.now());
-      S.msg = ''; store.toast('اتصدّرت النسخة الاحتياطية، احفظ الملف بره المتصفح');
+      S.msg = '';
+      store.toast(shared
+        ? `اتحفظت نسخة «${name}» — خزّنها في درايف أو ابعتها لنفسك`
+        : `اتحفظ ملف ${name} في تنزيلات الجهاز`);
       draw(root, store, nav);
     } catch (err) {
       if (err?.name === 'AbortError') return; // المستخدم ألغى المشاركة
-      S.msg = 'ما اتصدّرتش النسخة، جرّب تاني ولو المشكلة فضلت صدّر بعد ما تفضي مساحة';
+      S.msg = 'ما اتصدّرتتش النسخة — جرّب تاني';
       draw(root, store, nav);
     }
   });

@@ -38,6 +38,12 @@ const SUBS = {
   accessory: ['كاب', 'آيس كاب', 'شال / كوفية', 'جوانتي', 'حزام', 'كرافتة', 'ساعة', 'نظارة', 'نظارة شمس', 'شنطة ظهر', 'شنطة يد', 'محفظة', 'عطر'],
 };
 const SEASONS = [{ id: 'summer', label: 'صيفي' }, { id: 'winter', label: 'شتوي' }, { id: 'all', label: 'طوال السنة' }];
+/* v18: تبيان أوضح — «داخلي» كانت بتظهر مرتين (مكان ونوع) في نفس الشاشة،
+   و«العالم/الفئة» مصطلح داخلي. الأسماء هنا للعرض بس (التعريفات زي ما هي). */
+const WORLD_LABEL_FIX = { inner: 'تحت الهدوم', outing: 'برّه', home: 'في البيت', sport: 'رياضة' };
+const CAT_LABEL_FIX = { inner: 'ملابس داخلية', outer: 'جاكت/بالطو', one: 'قطعة كاملة', top: 'علوي', bottom: 'سفلي', shoes: 'حذاء', accessory: 'إكسسوار' };
+const labelWorld = (x) => WORLD_LABEL_FIX[x.id] || x.label;
+const labelCat = (x) => CAT_LABEL_FIX[x.id] || x.label;
 const MAX_BATCH = 30;
 const MAX_FILE_MB = 25;
 
@@ -48,8 +54,8 @@ const defList = (store, kind, fallback) => {
 };
 
 export async function render(root, store, nav, params = {}) {
-  const worlds = defList(store, 'world', WORLDS_FALLBACK);
-  const cats = defList(store, 'category', CATS_FALLBACK);
+  const worlds = defList(store, 'world', WORLDS_FALLBACK).map((x) => ({ ...x, label: labelWorld(x) }));
+  const cats = defList(store, 'category', CATS_FALLBACK).map((x) => ({ ...x, label: labelCat(x) }));
   // الأنواع من تعريفات المستخدم نفسها (تشمل الجديد: هايكول، شروال...)،
   // والاحتياطي المدمج لو التعريفات ناقصة.
   const subsFor = (catId) => {
@@ -132,18 +138,18 @@ export async function render(root, store, nav, params = {}) {
         aria-pressed="${cur === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
     const field = (label, control, hint = '') => `
       <div class="field">
-        <div class="section-head"><h3 class="field-label">${label}</h3></div>
+        ${label ? `<div class="section-head"><h3 class="field-label">${label}</h3></div>` : ''}
         ${control}${hint ? `<p class="hint">${hint}</p>` : ''}
       </div>`;
     const ready = d.world && d.category && d.name.trim();
     const allReady = drafts.every((x) => x.error || (x.world && x.category && x.name.trim()));
     const saveReady = batch ? allReady : ready;
-    const saveReason = saveReady ? '' : 'اختار العالم والفئة الأول، واكتب اسم للقطعة.';
+    const saveReason = saveReady ? '' : 'اختار نوع القطعة، واكتب اسمها.';
 
     return `
     <section >
       <div class="section-head row">
-        <h2 class="section-title grow">${batch ? 'مراجعة الدفعة' : 'مراجعة القطعة'}</h2>
+        <h2 class="section-title grow">${batch ? 'اتأكد من كل قطعة' : 'اتأكد من القطعة'}</h2>
         ${batch ? `<span class="badge num">${idx + 1} من ${drafts.length}</span>` : ''}
       </div>
 
@@ -167,19 +173,23 @@ export async function render(root, store, nav, params = {}) {
             ? `الأيقونة المختارة: «${esc(garmentIconLabel(d.iconId))}» بلون القطعة${d.pattern ? ` ونقشتها «${esc(patternLabel(d.pattern.type))}»` : ''}.`
             : `الأيقونة الافتراضية حسب النوع: «${esc(garmentIconLabel(defaultGarmentIcon(d.category, d.subcategory)))}»${d.pattern ? ` بنقشة «${esc(patternLabel(d.pattern.type))}»` : ''}.`}</p>
 
-      ${field('العالم', segmented('world', worlds, d.world, 'العالم'))}
-      ${field('الفئة', chipGrid('cat', cats, d.category, 'الفئة'))}
+      <p class="add-step-title">1) إيه نوع القطعة؟</p>
+      ${field('', chipGrid('cat', cats, d.category, 'إيه نوع القطعة'))}
       ${d.category && subsFor(d.category).length
-        ? field('النوع', chipGrid('sub', subsFor(d.category).map((x) => ({ id: x, label: x })), d.subcategory, 'النوع'))
+        ? field('نوعها بالتحديد (تختار أو تسيبها على العموم)',
+          `<div class="chip-grid" role="group" aria-label="نوعها بالتحديد">
+            <button type="button" class="chip" data-act="sub" data-id="" aria-pressed="${!d.subcategory}">على العموم</button>
+            ${subsFor(d.category).map((x) => `<button type="button" class="chip" data-act="sub" data-id="${esc(x)}" aria-pressed="${d.subcategory === x}">${esc(x)}</button>`).join('')}
+          </div>`)
         : ''}
 
-      <div class="field field">
-        <label class="field-label" for="d-name">الاسم</label>
+      <div class="field">
+        <label class="field-label" for="d-name">2) اسمها إيه؟</label>
         <input class="input" id="d-name" value="${esc(d.name)}" maxlength="80"
-          placeholder="${d.world && d.category ? '' : 'اختار العالم والفئة الأول'}">
+          placeholder="مثال: تيشيرت أبيض">
       </div>
 
-      ${field('اللون والأيقونة', `
+      ${field('3) لونها وشكلها', `
         <div class="color-row row">
           <label class="swatch swatch-custom" data-swatch-custom
             style="background:${esc(d.colorHex || '#888888')}" title="غيّر اللون">
@@ -187,8 +197,8 @@ export async function render(root, store, nav, params = {}) {
               aria-label="غيّر لون القطعة">
             <span class="swatch-check" aria-hidden="true">${icon('palette')}</span>
           </label>
-          <span class="row-main"><span class="row-title" id="d-color-name">${esc(d.colorName || 'لون من الصورة')}</span>
-          <span class="row-sub">لون مقترح من عيّنة الصورة على جهازك، والمس الدايرة لتغييره</span></span>
+          <span class="row-main"><span class="row-title" id="d-color-name">${esc(d.colorName || (d.previewUrl ? 'لون من الصورة' : 'اختار اللون'))}</span>
+          <span class="row-sub">${d.previewUrl ? 'لون مقترح من صورة القطعة — المس الدايرة لتغييره' : 'المس الدايرة واختار لون القطعة'}</span></span>
         </div>
         ${(d.secondaryColors || []).length ? `<div class="swatch-row" aria-label="ألوان تانية ظهرت في الصورة">
           <span class="muted small">ألوان تانية في الصورة:</span>
@@ -208,21 +218,25 @@ export async function render(root, store, nav, params = {}) {
         </div>
         ${d.pattern ? `<p class="hint">النقشة «${esc(patternLabel(d.pattern.type))}» ${d.patternTouched ? 'اخترتها' : 'اتكشفت من صورتك'} — بتتحفظ كأيقونة بلون القطعة ولون النقشة، من غير ما تتحفظ الصورة.</p>` : ''}`)}
 
-      ${field('الموسم', segmented('season', SEASONS, d.season, 'الموسم'))}
-      ${field('الرسمية', segmented('formality',
-        [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: String(n), aria: `رسمية ${n} من 5` })),
-        String(d.formality), 'الرسمية من 1 إلى 5'),
-        'من <span class="num">1</span> (كاجوال خالص) إلى <span class="num">5</span> (رسمي خالص).')}
+      <details class="edit-details more">
+        <summary>تفاصيل أكتر (اختيارية): بتلبسها فين؟ الموسم؟ قد إيه رسمية؟</summary>
+        ${field('بتلبسها فين؟', segmented('world', worlds, d.world, 'بتلبسها فين؟'))}
+        ${field('الموسم', segmented('season', SEASONS, d.season, 'الموسم'))}
+        ${field('قد إيه رسمية؟', segmented('formality',
+          [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: String(n), aria: `رسمية ${n} من 5` })),
+          String(d.formality), 'الرسمية من 1 إلى 5'),
+          'من <span class="num">1</span> (عادي خالص) إلى <span class="num">5</span> (رسمي خالص).')}
 
-      <div class="field field">
-        <label class="field-label" for="d-copies">عندي منها كذا نسخة</label>
-        <div class="stepper row">
-          <button type="button" class="btn btn-secondary btn-outline stepper-btn" data-act="copies-" aria-label="قلل النسخ">−</button>
-          <input class="input num stepper-input" id="d-copies" type="number" inputmode="numeric" min="1" max="30" value="${d.copies}">
-          <button type="button" class="btn btn-secondary btn-outline stepper-btn" data-act="copies+" aria-label="زوّد النسخ">+</button>
+        <div class="field field">
+          <label class="field-label" for="d-copies">عندك منها كذا واحدة زيها؟</label>
+          <div class="stepper row">
+            <button type="button" class="btn btn-secondary btn-outline stepper-btn" data-act="copies-" aria-label="قلل النسخ">−</button>
+            <input class="input num stepper-input" id="d-copies" type="number" inputmode="numeric" min="1" max="30" value="${d.copies}">
+            <button type="button" class="btn btn-secondary btn-outline stepper-btn" data-act="copies+" aria-label="زوّد النسخ">+</button>
+          </div>
+          <p class="hint">كل واحدة ليها حالتها وسجلها لوحدها.</p>
         </div>
-        <p class="hint">كل نسخة ليها حالتها وسجلها لوحدها.</p>
-      </div>`}
+      </details>`}
 
       ${batch ? `<div class="review-batch">
           <button type="button" class="btn btn-secondary btn-outline" data-act="prev" ${idx === 0 ? 'disabled' : ''}>السابق</button>
@@ -280,7 +294,7 @@ export async function render(root, store, nav, params = {}) {
           colorName: res?.colorName || c0?.name || res?.color?.name || '',
           secondaryColors: res?.secondaryColors || res?.colors?.slice(1, 3) || [],
           name: res?.suggestedName || res?.nameSuggestion || '',
-          world: params.world || null, category: null, subcategory: '',
+          world: params.world || 'outing', category: null, subcategory: '',
           season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
           // v16: النقشة المكتشفة من الصورة — بتتحفظ كأيقونة بألوانها، مش صورة.
           pattern: detected, patternTouched: false,
@@ -350,7 +364,7 @@ export async function render(root, store, nav, params = {}) {
     root.querySelector('#btn-manual')?.addEventListener('click', () => {
       drafts = [{
         photo: null, previewUrl: null, colorHex: '#888888', colorName: '',
-        secondaryColors: [], name: '', world: params.world || null, category: null, subcategory: '',
+        secondaryColors: [], name: '', world: params.world || 'outing', category: null, subcategory: '',
         season: 'all', formality: 2, copies: 1, nameTouched: false, iconId: null,
         pattern: null, patternTouched: false, mode: 'photo',
       }];
@@ -415,7 +429,7 @@ export async function render(root, store, nav, params = {}) {
       const reason = root.querySelector('#save-reason');
       if (reason) {
         reason.hidden = ok;
-        reason.textContent = ok ? '' : 'اختار العالم والفئة الأول، واكتب اسم للقطعة.';
+        reason.textContent = ok ? '' : 'اختار نوع القطعة، واكتب اسمها.';
       }
       if (ok) btn.removeAttribute('aria-describedby');
       else btn.setAttribute('aria-describedby', 'save-reason');
@@ -481,6 +495,8 @@ export async function render(root, store, nav, params = {}) {
     else if (act === 'world') { d.world = id; if (!d.nameTouched && d.category) d.name = suggestName(d); draw(); }
     else if (act === 'cat') {
       d.category = id;
+      /* v18: الاسم المقترح بيظهر في خانته فورًا بدل ما يفضل فاضي والناس
+         تحسب الحفظ عطلان؛ النوع الفرعي مقترح بس لحد ما تختاره. */
       if (!subsFor(id).includes(d.subcategory)) d.subcategory = subsFor(id)[0] || '';
       if (!d.nameTouched) d.name = suggestName(d);
       draw();
@@ -506,6 +522,8 @@ export async function render(root, store, nav, params = {}) {
 
   draw();
   // FAB sheet / onboarding deep-link: open the right input straight away.
+  /* v18: mode=camera بقى اختياري — لو الكاميرا مش موجودة المستخدم يفضل في شاشة
+     الاختيار بدل ما يقف قصاده منتقي ملفات، ومفيش أي سبوريس سحب كاميرا. */
   if (params.mode === 'camera') root.querySelector('#in-camera')?.click();
   else if (params.mode === 'gallery') root.querySelector('#in-gallery')?.click();
   else if (params.mode === 'manual') root.querySelector('#btn-manual')?.click();

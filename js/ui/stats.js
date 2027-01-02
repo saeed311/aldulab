@@ -134,7 +134,7 @@ function draw(root, store, nav) {
         <div class="anim-wrap">${safe(() => anim('ANIM-10'), '')}</div>
         <p class="section-title">لسه ما فيش قطع هنا</p>
         <p class="muted">ضيف أول قطعة، وأول تسجيل لبس هيبدأ الإحصائيات.</p>
-        <button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button>
+        <button type="button" class="btn btn-primary" data-act="add">ضيف قطعة</button>
       </div>`;
     root.querySelector('[data-act="add"]').addEventListener('click', () => nav.go('add', { mode: 'camera' }));
     return;
@@ -148,6 +148,9 @@ function draw(root, store, nav) {
   const worn30 = active.filter((s) => s.worn30).length;
   const rate30 = active.length ? Math.round((worn30 / active.length) * 100) : 0;
   const longestGap = active.reduce((m, s) => Math.max(m, s.daysSince || 0), 0);
+  /* v18: أول نظرة = رقمين سهلين — «مش بتتلبس» و«لبست الشهر ده». */
+  const monthKey = store.today.slice(0, 7);
+  const monthWears = arr(store.wearLog).filter((w) => String(w.date || '').startsWith(monthKey)).length;
   const most = [...active].sort((a, b) => b.count - a.count).slice(0, 5);
   const least = [...active].filter((s) => s.count > 0).sort((a, b) => a.count - b.count || (b.daysSince || 0) - (a.daysSince || 0)).slice(0, 5);
   const cpw = active.filter((s) => s.costPerWear != null).sort((a, b) => a.costPerWear - b.costPerWear).slice(0, 5);
@@ -160,6 +163,12 @@ function draw(root, store, nav) {
       <button type="button" class="btn btn-primary" data-act="today">روح لليوم</button>
     </section>` : ''}
 
+    <div class="stat-grid stat-grid-top">
+      ${statCard(never.length, 'قطعة', 'مش بتتلبس خالص', 'موجودة في الدولاب ومظهرتش في أي سجل لبس — شوفها تحت')}
+      ${statCard(monthWears, 'مرة', 'لبست الشهر ده', 'كل مرات اللبس اللي سجلتها من أول الشهر — وده اللي بيحرّك التقويم')}
+    </div>
+    <details class="edit-details more">
+    <summary>أرقام وتفاصيل أكتر</summary>
     <section class="card stat-hero stats-hero" aria-label="نسبة التدوير في آخر 30 يوم">
       <div class="stat-hero-main">
         <strong class="stat-hero-num num">${rate30}<span class="stat-hero-unit">%</span></strong>
@@ -205,6 +214,7 @@ function draw(root, store, nav) {
     ${distribution(store, active, 'توزيع الفئات', (s) => cLabel(store, cid(s.item)))}
     ${distribution(store, active, 'توزيع العوالم', (s) => wLabel(store, wid(s.item)))}
     ${distribution(store, active, 'توزيع الألوان', (s) => s.item.colorName || defName(store, 'colors', s.item.colorId) || 'بلا اسم لون')}
+    </details>
     ${calendarHtml(store)}
   `;
   store.fillPhotos?.(root);
@@ -254,7 +264,7 @@ function neglectedByWorld(store, neglected) {
         ? `لم تُلبس أبدًا · عندك من ${s.daysSince} يوم`
         : `ما اتلبستش من ${s.daysSince} يوم · آخر مرة ${fmtDate(s.last)}`;
       const action = st === 'clean'
-        ? `<button type="button" class="btn btn-primary btn-sm item-row-action" data-build="${esc(s.item.id)}">ابنِ حولها</button>`
+        ? `<button type="button" class="btn btn-primary btn-sm item-row-action" data-build="${esc(s.item.id)}">ركّب طقم حولها</button>`
         : st === 'stored'
           ? `<button type="button" class="btn btn-outline btn-sm item-row-action" data-restore="${esc(s.item.id)}">رجّعها من التخزين</button>`
           : `<button type="button" class="btn btn-outline btn-sm item-row-action" data-fix="${esc(s.item.id)}">عالج حالتها</button>`;
@@ -420,8 +430,8 @@ function wire(root, store, nav) {
   root.querySelectorAll('[data-def]').forEach((b) => b.addEventListener('click', () => store.toast(b.dataset.def)));
   root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => nav.go('item', { id: b.dataset.open })));
   root.querySelectorAll('[data-build]').forEach((b) => b.addEventListener('click', () => {
-    const item = store.items.find((i) => i.id === b.dataset.build);
-    nav.go('today', { locked: b.dataset.build, lockedItemId: b.dataset.build, world: item ? wid(item) : undefined });
+    /* v18: «ابنِ حولها» كانت بترجعك لشاشة الاقتراح — دلوقتي بتفتح المنشئ. */
+    nav.go('outfits', { mode: 'builder', lockedItemId: b.dataset.build });
   }));
   root.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
     const item = store.items.find((i) => i.id === b.dataset.restore);

@@ -204,8 +204,11 @@
               color var(--dur-state) var(--ease-out); }
 .segmented > button .icon { width: 20px; height: 20px; }
 .segmented > button:active { transform: scale(.98); }
+/* v18: المختار بيفضل واضح من غير ما ينافس زر الإجراء الأساسي — كان
+   نفس التعبئة الغامقة فيبقى على الشاشة 4 أزرار «أساسية». */
 .segmented > button[aria-pressed="true"], .segmented > button.active {
-  background: var(--primary); color: var(--on-primary); font-weight: 700; }
+  background: var(--primary-soft); color: var(--ink); font-weight: 700;
+  box-shadow: inset 0 0 0 2px var(--primary-ring); }
 
 /* ---------- Chips (multi-select tags) ---------- */
 .chip-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
@@ -516,7 +519,16 @@ button.list-row:active, a.list-row:active { transform: scale(.98); }
 .swatch[aria-pressed="true"], .color-swatch[aria-pressed="true"],
 .swatch.active { border: 2px solid var(--primary);
   outline: 2px solid var(--surface); outline-offset: -5px; }
-.swatch-check { width: 20px; height: 20px; }
+/* v18: علامة الصح كانت بترسم على كل الدواير فكلهم بيبانوا مختارين.
+   دلوقتي بتبان على المختار بس، وحلقة داخلية تضمن وضوحها على الأبيض والأسود. */
+.swatch .swatch-check, .color-swatch .swatch-check { display: none; }
+.swatch-custom .swatch-check { display: grid; } /* زر اللون المخصص دايمًا باين */
+.swatch[aria-pressed="true"] .swatch-check,
+.color-swatch[aria-pressed="true"] .swatch-check { display: grid; }
+.swatch[aria-pressed="true"]::after, .color-swatch[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: 6px; border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / .85); pointer-events: none; }
+.swatch-check { width: 20px; height: 20px; position: relative; z-index: 1; }
 .icon-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: 104px; gap: var(--space-3); }
 @media (max-width: 360px) {
@@ -546,6 +558,9 @@ button.list-row:active, a.list-row:active { transform: scale(.98); }
     calc(var(--space-5) + env(safe-area-inset-bottom));
   animation: sheet-in var(--dur-sheet-in) var(--ease-sheet); }
 .sheet-wrap.closing .sheet { animation: sheet-out var(--dur-sheet-out) var(--ease-in) both; }
+/* v18: زر إغلاق ثابت في ركن الورقة — ظاهر فوق أي محتوى */
+.sheet-x { position: absolute; top: calc(var(--space-3) + 2px); inset-inline-end: var(--space-2);
+  z-index: 2; color: var(--muted); background: var(--surface-2); }
 .sheet-wrap.closing .sheet-backdrop { animation: fade-out var(--dur-sheet-out) var(--ease-in) both; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -559,6 +574,11 @@ button.list-row:active, a.list-row:active { transform: scale(.98); }
 .sheet-actions { display: grid; grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr); gap: var(--space-3);
   margin-block-start: var(--space-4); }
+/* v18: أكتر من زرارين بإجراءات طويلة = عمود كامل العرض — أزرار 48px
+   بأربع كلمات كانت بتتقطع حروف تحت بعض. */
+.sheet-actions.stack { grid-auto-flow: row; grid-auto-columns: auto;
+  gap: var(--space-2); }
+.sheet-actions.stack > .btn { width: 100%; justify-content: flex-start; }
 @media (min-width: 768px) {
   .sheet-wrap { align-items: center; }
   .sheet { border-radius: var(--radius-sheet); } }
@@ -732,9 +752,11 @@ body.sheet-open .update-banner { display: none; }
 
 /* ---------- Part B screen classes (today/wardrobe/item) ---------- */
 /* Segmented with visible label row; wrap variant for many options. */
+/* v18: لافتة الصف لازم تفضل سطر واحد — «بتلبس فين؟» كانت بتتكسر كلمتين */
 .segmented-row { display: flex; align-items: center; gap: var(--space-3); }
 .segmented-row .segmented { flex: 1 1 auto; min-width: 0; }
-.segmented-label { flex: 0 0 56px; font-size: var(--text-small);
+.segmented-label { flex: 0 0 auto; max-width: 5.2em; white-space: nowrap;
+  font-size: var(--text-small);
   font-weight: 700; color: var(--muted); }
 .segmented-option { /* same as .segmented > button */ }
 .segmented-wrap { display: flex; flex-wrap: wrap; height: auto; }
@@ -759,6 +781,8 @@ body.sheet-open .update-banner { display: none; }
   overflow-x: auto; padding-block: var(--space-1);
   scrollbar-width: none; scroll-snap-type: x proximity; }
 .ticket-pieces::-webkit-scrollbar { display: none; }
+/* v18: قطع الطقم waren بتتقص آخرها في الشريط — تلف بدل ما تستخبى */
+.ticket-pieces.wrap { flex-wrap: wrap; overflow: visible; }
 .ticket-piece { flex: 0 0 92px; min-width: 0; display: flex;
   flex-direction: column; gap: 6px; scroll-snap-align: start; }
 .ticket-piece > * { min-width: 0; max-width: 100%; }
@@ -873,6 +897,9 @@ body.sheet-open .update-banner { display: none; }
 .toolbar-btn { flex: 0 0 auto; padding-inline: var(--space-4); }
 .toolbar-btn[aria-pressed="true"] { background: var(--primary);
   border-color: var(--primary); color: var(--on-primary); font-weight: 700; }
+/* v18: «الأقل لبسًا» لوحدها كانت شبه جملة غريبة — لافتة «الترتيب» جنبها */
+.toolbar-label { display: flex; align-items: center; color: var(--muted);
+  font-size: var(--text-small); font-weight: 600; white-space: nowrap; }
 .toolbar-select { flex: 1 1 auto; width: auto; min-width: 0; }
 .tile-meta-text { overflow-wrap: anywhere; }
 .tile-selectable { cursor: pointer; }
@@ -957,6 +984,7 @@ body.sheet-open .update-banner { display: none; }
 .details-summary { min-height: var(--touch); display: flex; align-items: center;
   font-weight: 700; cursor: pointer; list-style: none; }
 .details-summary::-webkit-details-marker { display: none; }
+.edit-details:not([open]) > :not(summary) { display: none; }
 .delete-action { margin-block-start: var(--section-gap); }
 
 @media (prefers-reduced-motion: reduce) {

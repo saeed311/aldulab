@@ -273,6 +273,9 @@ const store = {
       <div class="sheet-backdrop"></div>
       <section class="sheet" role="dialog" aria-modal="true" id="${sheetId}" tabindex="-1">
         <div class="sheet-handle" aria-hidden="true"></div>
+        <button type="button" class="icon-btn sheet-x" data-sheet-x aria-label="اقفل">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"/></svg>
+        </button>
         ${html}
       </section>`;
     host.appendChild(wrap);
@@ -308,13 +311,17 @@ const store = {
       },
     };
     wrap.querySelector('.sheet-backdrop').addEventListener('click', () => sheet.close());
+    /* v18: زر إغلاق ظاهر في كل ورقة — قبل كده كان الضغط على الخلفية أو
+       رجوع النظام بس، وواحد مش عارف يطلع من ورقة الأيقونات. */
+    wrap.querySelector('[data-sheet-x]')?.addEventListener('click', () => sheet.close());
     /* Focus trap: Tab/Shift+Tab cycle inside the top sheet only. */
     wrap.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
       const focusables = [...sheetEl.querySelectorAll(
         'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]),'
         + ' select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      )].filter((el) => !/^(svg|use|path)$/i.test(el.tagName))
+        .filter((el) => el.offsetParent !== null || el === document.activeElement);
       if (!focusables.length) { e.preventDefault(); sheetEl.focus({ preventScroll: true }); return; }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -342,13 +349,16 @@ const TITLES = {
   today: 'اليوم', wardrobe: 'الدولاب', outfits: 'الأطقم', stats: 'الإحصائيات',
   settings: 'الإعدادات', item: 'تفاصيل القطعة', add: 'ضيف قطعة',
 };
-/* ONE utility max: settings gear on today, search on wardrobe, none else. */
+/* ONE utility max: settings gear on today, search on wardrobe, edit pencil
+   on an item (v18: التعديل في الهيدر بدل ما يكون تحت الشاشة)، none else. */
 const UTILITY = {
   today: { icon: 'gear-six', label: 'الإعدادات' },
   wardrobe: { icon: 'magnifying-glass', label: 'دوّر في الدولاب' },
+  item: { icon: 'pencil-simple', label: 'عدّل القطعة' },
 };
 let renderToken = 0;
 let prevScreen = null;
+let currentSettingsMod = null; // v18: موديول الإعدادات لزرار الرجوع خطوة-خطوة
 let lastTab = 'today';
 let currentScreen = 'today';
 
@@ -389,7 +399,10 @@ function applyShell(screen, onboarding) {
     b.dataset.screen === lastTab ? 'page' : 'false'));
   positionIndicator();
   const fabScreens = ['wardrobe', 'outfits'];
-  document.body.classList.toggle('fab-off', onboarding || !fabScreens.includes(screen));
+  const fabOff = onboarding || !fabScreens.includes(screen);
+  document.body.classList.toggle('fab-off', fabOff);
+  /* v18: زر مخفي بصريًا لازم يخرج من الـTab order كمان */
+  fabBtn.tabIndex = fabOff ? -1 : 0;
   fabBtn.setAttribute('aria-label',
     screen === 'outfits' ? 'اعمل طقم جديد' : 'ضيف قطعة');
 }
@@ -400,6 +413,7 @@ async function renderRoute(screen, params) {
   const onboarding = !store.settings.onboarded && store.items.length === 0
     && screen !== 'add' && screen !== 'settings';
   const kind = motion.routeKind(prevScreen, screen, TAB_SCREENS);
+  const cameFrom = prevScreen;
   prevScreen = screen;
 
   const update = async () => {
@@ -424,6 +438,13 @@ async function renderRoute(screen, params) {
     root.innerHTML = '';
     try {
       await mod.render(root, store, nav, params || {});
+      /* v18: فتح الإعدادات من الجير/التاب بيبدأ من القائمة دايمًا — قبل كده
+         كان بيفتح آخر قسم زاره المستخدم ويفضل عالق فيه بلا طريق رجوع واضح. */
+      if (screen === 'settings') {
+        currentSettingsMod = mod;
+        if (cameFrom !== 'settings' && !params?.section && !params?.flexSection
+          && mod.goHub && !mod.atHub?.()) mod.goHub();
+      }
     } catch (err) {
       console.error(err);
       root.innerHTML = `<div class="empty-state"><p>حصلت مشكلة في عرض الشاشة.</p>
@@ -452,17 +473,25 @@ function renderOnboarding() {
     <section class="onboarding">
       <div class="anim-wrap anim-lg">${anim('ANIM-01')}</div>
       <h2 class="display-hero">دولابك منظم، وكل قطعة تتلبس</h2>
-      <p>طقم بيتكرر وقطع بتتنسي؟ هنا كل قطعة ليها دورها.</p>
+      <p>3 خطوات وبس:</p>
+      <ol class="ob-steps">
+        <li><strong>1) ضيف هدومك</strong> — بصورة، أو اكتبها من غير صورة.</li>
+        <li><strong>2) هنقترح عليك طقم النهاردة</strong> — من اللي عندك ونضيف.</li>
+        <li><strong>3) سجّل لبسك</strong> — وتعرف إيه اللي مضيّع في الدولاب.</li>
+      </ol>
       <div class="ob-actions">
-        <button type="button" class="btn btn-primary btn-block" id="ob-photo">صوّر أول قطعة</button>
+        <button type="button" class="btn btn-primary btn-block" id="ob-photo">${icon('plus')} ضيف أول قطعة</button>
+        <button type="button" class="btn btn-secondary btn-block" id="ob-manual">اكتبها من غير صورة</button>
         <p class="hint">صورك على موبايلك بس، من غير حساب.</p>
         <div class="ob-secondary">
           <button type="button" class="btn btn-tertiary" id="ob-backup">عندي نسخة احتياطية</button>
-          <button type="button" class="btn btn-tertiary" id="ob-skip">تخطي</button>
+          <button type="button" class="btn btn-tertiary" id="ob-skip">اتفرّج الأول</button>
         </div>
       </div>
     </section>`;
-  root.querySelector('#ob-photo').addEventListener('click', () => nav.go('add', { mode: 'camera' }));
+  /* v18: الترحيب بيفتح اختيار الإضافة (كاميرا/معرض/يدوي) — مش بيقذف على الكاميرا. */
+  root.querySelector('#ob-photo').addEventListener('click', () => nav.go('add', {}));
+  root.querySelector('#ob-manual').addEventListener('click', () => nav.go('add', { mode: 'manual' }));
   root.querySelector('#ob-backup').addEventListener('click', () => nav.go('settings', { section: 'backup' }));
   root.querySelector('#ob-skip').addEventListener('click', async () => {
     await repo.saveSetting('onboarded', true);
@@ -525,10 +554,23 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- header / nav / FAB wiring ----------
-backBtn.addEventListener('click', () => { sound.tick(); nav.back(); });
+backBtn.addEventListener('click', () => {
+  sound.tick();
+  /* v18: في الإعدادات الرجوع بيرجع خطوة (قسم → قائمة)، زي أي تطبيق؛
+     الخروج من القائمة نفسها لسه بيخرج لليوم. */
+  if (currentScreen === 'settings' && currentSettingsMod?.atHub && !currentSettingsMod.atHub()) {
+    currentSettingsMod.goHub();
+    return;
+  }
+  nav.back();
+});
 utilityBtn.addEventListener('click', () => {
   sound.tick();
   if (currentScreen === 'today') { nav.go('settings'); return; }
+  if (currentScreen === 'item' && nav.current?.params?.id) {
+    nav.go('item', { id: nav.current.params.id, edit: true });
+    return;
+  }
   if (currentScreen === 'wardrobe') {
     const search = root.querySelector('#w-search, input[type="search"]');
     if (search) { search.scrollIntoView({ block: 'start' }); search.focus(); }

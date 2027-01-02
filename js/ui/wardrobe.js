@@ -174,12 +174,14 @@ export async function render(root, store, nav, params = {}) {
     const compWorld = worlds.some((w) => w.id === state.world) ? state.world : 'outing';
     const comp = store.items.length
       ? completenessFor(store.items, compWorld, { defs: store.settings.definitions }) : null;
-    const compStrip = comp ? `<div class="completeness-strip" role="status"
+    /* v18: الشريط ده كان شبه فلاتر (شرائح) وهو مش بيتدوس — بقى سطر معلومة
+       عادي؛ والتحذير الأحمر بيظهر بس لما الطقم ينفع يتكوّن أصلًا. */
+    const compStrip = comp ? `<p class="completeness-line" role="status"
         aria-label="النظيف المتاح النهاردة في عالم ${esc(comp.worldLabel)}">
         <span class="completeness-title">نظيف النهاردة · ${esc(comp.worldLabel)}:</span>
-        ${comp.roles.map((r) => `<span class="completeness-role${r.level === 'missing' ? ' is-missing' : r.level === 'low' ? ' is-low' : ''}">${esc(r.label)} <span class="num">${r.clean}</span></span>`).join('')}
-        ${comp.canDress ? '' : '<span class="completeness-warn">مش هيتبني طقم كامل دلوقتي</span>'}
-      </div>` : '';
+        ${comp.roles.map((r) => `<span class="completeness-role${r.level === 'missing' && store.items.length >= 3 ? ' is-missing' : r.level === 'low' ? ' is-low' : ''}">${esc(r.label)} <span class="num">${r.clean}</span></span>`).join(' ')}
+        ${comp.canDress ? '' : '<span class="completeness-warn">— كمّل دور ناقص عشان نكوّن طقم</span>'}
+      </p>` : '';
 
     const washBar = (state.status === 'needs_wash' || state.status === 'washing') ? `
       <div class="wash-bar">
@@ -199,33 +201,36 @@ export async function render(root, store, nav, params = {}) {
 
     const worldLabel = state.world === 'all' ? null
       : state.world === 'shoes' ? 'الكوتشيز' : state.world === 'outer' ? 'الجواكت'
-      : worlds.find((w) => w.id === state.world)?.label;
+      : ({ inner: 'تحت الهدوم', outing: 'برّه', home: 'في البيت', sport: 'رياضة' }[state.world]
+        || worlds.find((w) => w.id === state.world)?.label);
     const catLabel = state.category === 'all' ? null : cats.find((c) => c.id === state.category)?.label;
     const statusLabel = state.status === 'all' ? null
       : statusesForStore(store).find((x) => x.id === state.status)?.label || statusMeta(state.status).label;
     const active = [['world', worldLabel], ['cat', catLabel], ['status', statusLabel]].filter(([, l]) => l);
     root.innerHTML = `
-      <div class="search-field">
-        <label class="sr-only" for="w-search">دوّر بالاسم أو اللون أو البراند</label>
-        ${icon('magnifying-glass')}
-        <input class="input" id="w-search" type="search" inputmode="search" autocomplete="off"
-          placeholder="دوّر بالاسم أو اللون أو البراند" value="${esc(state.q)}">
-      </div>
-      <div class="toolbar" role="group" aria-label="أدوات الدولاب">
-        <button type="button" class="btn btn-secondary toolbar-btn" data-act="filters" aria-haspopup="dialog">
-          ${icon('funnel')} فلاتر${active.length ? ` <span class="filter-count num">${active.length}</span>` : ''}
-        </button>
-        <label class="sr-only" for="w-sort">الفرز</label>
-        <select class="select toolbar-select" id="w-sort" aria-label="الفرز">
-          ${SORTS.map((x) => `<option value="${x.id}" ${state.sort === x.id ? 'selected' : ''}>${x.label}</option>`).join('')}
-        </select>
-        <button type="button" class="btn btn-secondary toolbar-btn" data-act="${state.bulk ? 'bulk-off' : 'bulk-on'}"
-          aria-pressed="${state.bulk}">${state.bulk ? 'إلغاء التحديد' : 'تحديد'}</button>
-      </div>
-      <div class="segmented segmented-2 wardrobe-view-toggle" role="group" aria-label="طريقة عرض الدولاب">
-        <button type="button" data-act="view-grouped" aria-pressed="${state.viewMode === 'grouped'}">مجمّع حسب النوع</button>
-        <button type="button" data-act="view-grid" aria-pressed="${state.viewMode === 'grid'}">شبكة واحدة</button>
-      </div>
+      ${store.items.length ? `
+        <div class="search-field">
+          <label class="sr-only" for="w-search">دوّر بالاسم أو اللون أو البراند</label>
+          ${icon('magnifying-glass')}
+          <input class="input" id="w-search" type="search" inputmode="search" autocomplete="off"
+            placeholder="دوّر بالاسم أو اللون أو البراند" value="${esc(state.q)}">
+        </div>
+        <div class="toolbar" role="group" aria-label="أدوات الدولاب">
+          <button type="button" class="btn btn-secondary toolbar-btn" data-act="filters" aria-haspopup="dialog">
+            ${icon('funnel')} فلاتر${active.length ? ` <span class="filter-count num">${active.length}</span>` : ''}
+          </button>
+          <label class="toolbar-label" for="w-sort">الترتيب</label>
+          <select class="select toolbar-select" id="w-sort" aria-label="الترتيب">
+            ${SORTS.map((x) => `<option value="${x.id}" ${state.sort === x.id ? 'selected' : ''}>${x.label}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-secondary toolbar-btn" data-act="${state.bulk ? 'bulk-off' : 'bulk-on'}"
+            aria-pressed="${state.bulk}">${state.bulk ? 'إلغاء التحديد' : 'تحديد'}</button>
+        </div>
+        <div class="segmented segmented-2 wardrobe-view-toggle" role="group" aria-label="طريقة عرض الدولاب">
+          <button type="button" data-act="view-grouped" aria-pressed="${state.viewMode === 'grouped'}">مجمّع حسب النوع</button>
+          <button type="button" data-act="view-grid" aria-pressed="${state.viewMode === 'grid'}">شبكة واحدة</button>
+        </div>
+      ` : ''}
       <p class="wardrobe-count num">${list.length} قطعة${state.sort === 'least' ? '، الأقل لبسًا الأول' : ''}</p>
       ${compStrip}
       ${active.length ? `<div class="active-filters" aria-label="الفلاتر الشغالة">
@@ -333,18 +338,22 @@ export async function render(root, store, nav, params = {}) {
   function quickActions(item) {
     const sheet = store.openSheet(`
       <h2 class="section-title sheet-title">${esc(item.name)}</h2>
-      <div class="sheet-actions">
-        <button type="button" class="btn btn-primary" data-q="wear">لبسته النهاردة</button>
+      <div class="sheet-actions stack">
+        <button type="button" class="btn btn-primary" data-q="open">${icon('arrow-left')} افتح التفاصيل</button>
+        <button type="button" class="btn btn-secondary" data-q="edit">${icon('pencil-simple')} عدّل القطعة</button>
+        <button type="button" class="btn btn-secondary" data-q="wear">لبسته النهاردة</button>
+        <button type="button" class="btn btn-secondary" data-q="build">كمّل طقم حوالين القطعة</button>
         <button type="button" class="btn btn-secondary" data-q="needs_wash">يحتاج غسيل</button>
         <button type="button" class="btn btn-secondary" data-q="washing">في الغسيل</button>
-        <button type="button" class="btn btn-secondary" data-q="build">ابنِ طقمًا حولها</button>
-        <button type="button" class="btn btn-secondary" data-q="open">افتح التفاصيل</button>
-        <button type="button" class="btn btn-tertiary" data-q="archive">أرشفة</button>
+        <button type="button" class="btn btn-tertiary btn-danger" data-q="archive">أرشفة (تختفي من الاقتراحات)</button>
       </div>`);
     sheet.el.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', async () => {
       const q = b.dataset.q; sheet.close();
       if (q === 'open') nav.go('item', { id: item.id });
-      else if (q === 'build') nav.go('today', { locked: item.id });
+      else if (q === 'edit') nav.go('item', { id: item.id, edit: true });
+      /* v18: «ابنِ طقمًا حولها» كانت بترجعك لشاشة الاقتراح (مش البناء) —
+         دلوقتي بتفتح المنشئ فعليًا بالقطعة مثبتة. */
+      else if (q === 'build') nav.go('outfits', { mode: 'builder', lockedItemId: item.id });
       else if (q === 'wear') {
         const rec = await repo.addWear({ date: store.today, world: wid(item), worldId: wid(item), itemIds: [item.id], outfitId: null, source: 'manual' });
         await store.refresh(); draw(true);
@@ -412,6 +421,12 @@ export async function render(root, store, nav, params = {}) {
     } else if (act === 'bulk-edit') bulkEditSheet();
     else if (act === 'bulk-archive') {
       const n = state.selected.size;
+      /* v18: الأرشفة الجماعية كانت بتتنفذ فورًا — تأكيد زي الأرشفة الفردية. */
+      if (!(await store.confirm({
+        title: `أرشفة ${n} ${n === 1 ? 'قطعة' : 'قطع'}؟`,
+        body: 'هتختفي من الاقتراحات والدولاب، وترجعها أي وقت من الإعدادات.',
+        confirmLabel: 'أرشفها', danger: true,
+      }))) return;
       await applyBulk(() => ({ status: 'archived', statusId: 'archived' }), `اتأرشفت ${n} قطعة`);
       state.selected.clear(); draw(true);
     } else if (act === 'bulk-dup') {

@@ -25,11 +25,13 @@ const sid = (i) => canonicalStatus(i.statusId || i.status);
 /* v15: العوالم والمناسبات من ui/defs.js — نفس القوائم اللي شايفها الدولاب. */
 function definitions(store) {
   return {
-    worlds: listOf(store, 'worlds').map((w) => ({ id: w.id, label: w.label, icon: w.icon })),
+    worlds: listOf(store, 'worlds').map((w) => ({ id: w.id, label: plainWorld(w), icon: w.icon })),
     occasions: listOf(store, 'occasions').map((o) => ({ id: o.id, label: o.label })),
   };
 }
 
+const WORLD_PLAIN = { inner: 'تحت الهدوم', outing: 'برّه', home: 'في البيت', sport: 'رياضة' };
+const plainWorld = (x) => WORLD_PLAIN[x.id] || x.label;
 const WEATHERS = [{ id: 'hot', label: 'حر' }, { id: 'mild', label: 'معتدل' }, { id: 'cold', label: 'برد' }];
 const ROLE_LABEL = { top: 'علوي', bottom: 'سفلي', one: 'قطعة واحدة', outer: 'جاكت', shoes: 'حذاء', inner_top: 'داخلي علوي', inner_bottom: 'داخلي سفلي', socks: 'شراب', accessory: 'إكسسوار' };
 const ROLE_ORDER = ['outer', 'top', 'one', 'bottom', 'inner_top', 'inner_bottom', 'shoes', 'socks', 'accessory'];
@@ -117,8 +119,7 @@ export async function render(root, store, nav, params = {}) {
     const locked = state.locked.has(item.id);
     return `<div class="ticket-piece reveal-item${locked ? ' is-locked' : ''}" data-item="${esc(item.id)}" style="--i:${index}">
       <button type="button" class="piece-tray" data-act="piece" data-id="${esc(item.id)}"
-        aria-pressed="${locked}"
-        aria-label="${esc(item.name)}${locked ? '، مقفولة' : ''}. لمس للقفل أو فك القفل">
+        aria-label="افتح تفاصيل ${esc(item.name)}">
         ${item.photoId
           ? `<img class="piece-photo" data-photo="${esc(item.photoId)}" alt="${esc(item.name)}">`
           : common.garmentArt(item)}
@@ -127,8 +128,8 @@ export async function render(root, store, nav, params = {}) {
       <div class="piece-name">${esc(item.name)}</div>
       <div class="piece-actions">
         <button type="button" class="btn btn-tertiary icon-btn" data-act="lock" data-id="${esc(item.id)}"
-          aria-pressed="${locked}" aria-label="${locked ? 'فك قفل' : 'اقفل'} ${esc(item.name)}"
-          title="${locked ? 'فك القفل' : 'اقفلها'}">${icon(locked ? 'lock-simple' : 'lock-simple-open')}<span class="sr-only">${locked ? 'فك القفل' : 'اقفلها'}</span></button>
+          aria-pressed="${locked}" aria-label="${locked ? 'فك تثبيت' : 'ثبّت'} ${esc(item.name)}"
+          title="${locked ? 'فك التثبيت' : 'ثبّتها'}">${icon(locked ? 'lock-simple' : 'lock-simple-open')}<span class="sr-only">${locked ? 'فك التثبيت' : 'ثبّتها'}</span></button>
         <button type="button" class="btn btn-tertiary icon-btn" data-act="swap" data-id="${esc(item.id)}" data-role="${esc(role || '')}"
           aria-label="بدّل ${esc(item.name)}" title="بدّل" ${locked ? 'disabled' : ''}>${icon('swap')}<span class="sr-only">بدّل</span></button>
       </div>
@@ -146,9 +147,21 @@ export async function render(root, store, nav, params = {}) {
 
     let body = '';
     if (store.items.length === 0) {
+      /* v18: أول شاشة — خطوتين بلغتهم، وزرين واضحين بدل «صوّر أول قطعة» بس. */
       body = `<div class="empty-state"><div class="anim-wrap">${anim('ANIM-10')}</div>
-        <p>لسه ما فيش قطع هنا.</p>
-        <button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button></div>`;
+        <p class="section-title">يلا نبدأ — خطوتين بس</p>
+        <p class="muted">1) ضيف هدومك (بصورة أو من غيرها) — 2) هنقترح عليك طقم النهاردة.</p>
+        <button type="button" class="btn btn-primary btn-block" data-act="add">${icon('plus')} ضيف أول قطعة</button>
+        <button type="button" class="btn btn-secondary btn-block" data-act="add-manual">اكتبها من غير صورة</button></div>`;
+    } else if (worldItems.filter((i) => sid(i) !== 'archived').length < 2) {
+      /* v18: بعد أول قطعة كانت الشاشة بتقلب «ويكي فشل»: درجة + تلات كروت
+         ناقص حمرا. دلوقتي كارت مدرّب واحد بيقول الخطوة الجاية. */
+      const have = worldItems[0];
+      body = `<div class="card coach-card">
+        <p class="section-title">شيء كويس! ${have ? `«${esc(have.name)}» اتسجلت في دولابك.` : ''}</p>
+        <p class="muted">عشان نقدر نكوّن طقم، محتاجين قطعة تانية معاها (مثلاً بنطلون، أو قطعة كاملة واحدة زي فستان أو جلابية).</p>
+        <button type="button" class="btn btn-primary btn-block" data-act="add">${icon('plus')} ضيف القطعة التانية</button>
+      </div>`;
     } else {
       let result;
       try {
@@ -193,23 +206,26 @@ export async function render(root, store, nav, params = {}) {
           <div class="outfit-top">
             <div class="outfit-hero">${mannequinHtml(pieces, { size: 'lg', label: 'طقم النهاردة على مانيكان' })}</div>
             <div class="outfit-scoreband">
-              ${score != null ? `<div class="score"><span class="score-value num">${score}</span><span class="score-max num">/ 100</span><span class="score-label">درجة الاقتراح</span></div>` : '<span></span>'}
+              <p class="outfit-lead">الطقم ده مناسب النهاردة</p>
+              ${score != null ? `<div class="score"><span class="score-value num">${score}</span><span class="score-max num">/ 100</span><span class="score-label">مناسب قد إيه</span></div>` : '<span></span>'}
               ${reasons[0] ? `<p class="outfit-reason">${esc(reasons[0])}</p>` : ''}
-              ${reasons.length > 1 ? `<button type="button" class="btn btn-tertiary btn-ghost why-btn" data-act="why">ليه كده؟</button>` : ''}
+              <button type="button" class="btn btn-tertiary btn-ghost why-btn" data-act="why">ليه الطقم ده؟</button>
             </div>
           </div>
-          <div class="ticket-pieces" style="--piece-count:${Math.max(pieces.length, 1)}">${pieces.map(pieceHtml).join('')}</div>
+          <div class="ticket-pieces wrap" style="--piece-count:${Math.max(pieces.length, 1)}">${pieces.map(pieceHtml).join('')}</div>
         </article>
         <div class="action-bar">
           <button type="button" class="btn btn-primary" data-act="wear" data-key="${esc(key)}" ${worn ? 'disabled' : ''}>
-            ${worn ? `${icon('check')} اتلبس النهاردة` : 'لبسته النهاردة'}</button>
-          <button type="button" class="btn btn-secondary" data-act="another" data-key="${esc(key)}">${icon('shuffle')} طقم تاني</button>
+            ${worn ? `${icon('check')} متسجل النهاردة` : 'لبسته النهاردة'}</button>
+          <button type="button" class="btn btn-secondary" data-act="save-suggestion" data-key="${esc(key)}">احفظ الطقم</button>
+          <button type="button" class="btn btn-secondary btn-outline icon-btn" data-act="another" data-key="${esc(key)}" aria-label="اقترح طقم تاني">${icon('arrows-clockwise')}<span class="sr-only">اقترح طقم تاني</span></button>
         </div>
         <div class="feedback-row">
           <span class="feedback-label">الطقم ده عجبك؟</span>
-          <button type="button" class="btn btn-tertiary feedback-btn" data-act="fb" data-v="عجبني" data-key="${esc(key)}" aria-pressed="${fb === 'عجبني'}">${icon('heart')} عجبني</button>
-          <button type="button" class="btn btn-tertiary feedback-btn" data-act="fb" data-v="ما عجبنيش" data-key="${esc(key)}" aria-pressed="${fb === 'ما عجبنيش'}">${icon('x')} ما عجبنيش</button>
-        </div>`;
+          <button type="button" class="btn btn-tertiary feedback-btn" data-act="fb" data-v="عجبني" data-key="${esc(key)}" aria-pressed="${fb === 'عجبني'}">${icon('heart')} عاجبني</button>
+          <button type="button" class="btn btn-tertiary feedback-btn" data-act="fb" data-v="ما عجبنيش" data-key="${esc(key)}" aria-pressed="${fb === 'ما عجبنيش'}">${icon('x')} مش عاجبني</button>
+        </div>
+        ${worn ? `<div class="row-actions"><button type="button" class="btn btn-tertiary btn-ghost" data-act="mark-wash">${icon('t-shirt')} في حاجة اتوسخت من اللي لبسته؟</button></div>` : ''}`;
         if (alts.length) {
           body += `<div class="section-head"><h3 class="section-title">بدائل تانية</h3></div>
           <div class="alt-list">` + alts.slice(0, 2).map((alt) => {
@@ -261,7 +277,7 @@ export async function render(root, store, nav, params = {}) {
 
     root.innerHTML = `
       <p class="today-date num">${esc(dateLabel)}</p>
-      ${segmented(worlds, state.world, 'world', 'العالم')}
+      ${segmentedRow('بتلبس فين؟', worlds, state.world, 'world')}
       ${segmentedRow('الجو', WEATHERS, state.weather, 'weather')}
       ${segmentedRow('المناسبة', defs.occasions, state.occasion, 'occasion')}
       ${body}
@@ -304,11 +320,20 @@ export async function render(root, store, nav, params = {}) {
         await store.refresh(); draw();
       },
     });
-    // Needs-wash prompt (ignorable).
+    /* v18: سؤال الغسيل مابقاش بيقطع التسجيل — «تمام» كان معناه «كله نظيف»
+       من غير ما حد يقول. بقى زر اختياري تحت الطقم بعد التسجيل. */
+    } finally {
+      wearMain.busy = false;
+    }
+  }
+
+  async function markWashSheet() {
+    const cur = root._main;
+    if (!cur) return;
     const sheet = store.openSheet(`
       <h2 class="section-title sheet-title">يبقى نظيف ولا يحتاج غسيل؟</h2>
       <p class="muted">اختار القطع اللي هتحتاج غسيل بعد لبس النهاردة، أو اقفل الورقة وسيبها نظيفة.</p>
-      <div class="sheet-actions">
+      <div class="sheet-actions stack">
         ${cur.pieces.map((p) => `<button type="button" class="btn btn-secondary sheet-choice" data-wash="${esc(p.item.id)}" aria-pressed="false">${esc(p.item.name)} — نظيفة</button>`).join('')}
       </div>
       <button type="button" class="btn btn-primary btn-block" data-done>تمام</button>`);
@@ -327,9 +352,6 @@ export async function render(root, store, nav, params = {}) {
       }
       if (chosen.size) { await store.refresh(); draw(); store.toast('اتعلّمت القطع إنها تحتاج غسيل'); }
     });
-    } finally {
-      wearMain.busy = false;
-    }
   }
 
   function swapSheet(itemId, role) {
@@ -381,11 +403,20 @@ export async function render(root, store, nav, params = {}) {
     else if (act === 'weather') { state.weather = id; draw(true); }
     else if (act === 'occasion') { state.occasion = id; draw(true); }
     else if (act === 'add') nav.go('add', { world: state.world });
+    else if (act === 'add-manual') nav.go('add', { world: state.world, mode: 'manual' });
     else if (act === 'retry') draw(true);
     else if (act === 'unlock-all') { state.locked.clear(); draw(true); }
-    else if (act === 'lock' || act === 'piece') {
-      state.locked.has(id) ? state.locked.delete(id) : state.locked.add(id);
+    else if (act === 'piece') {
+      /* v18: صورة القطعة بتفتح تفاصيلها — زي أي مكان تاني في التطبيق؛
+         التثبيت بقى على زر القفل بس مع توست يشرحه. */
+      nav.go('item', { id });
+    } else if (act === 'lock') {
+      const wasLocked = state.locked.has(id);
+      wasLocked ? state.locked.delete(id) : state.locked.add(id);
       draw();
+      store.toast(wasLocked
+        ? 'فكينا التثبيت — الاقتراحات هتغيّر القطعة دي'
+        : 'ثبّتنا القطعة — الاقتراح الجديد هيفضلها');
     } else if (act === 'swap') swapSheet(id, btn.dataset.role);
     else if (act === 'another') {
       state.excluded.add(key);
@@ -425,7 +456,35 @@ export async function render(root, store, nav, params = {}) {
       await repo.saveSetting('feedback', feedback);
       store.settings.feedback = feedback;
       draw();
-      store.toast(btn.dataset.v === 'عجبني' ? 'اتسجل إن الطقم عجبك' : 'اتسجل إن الطقم ما عجبكش');
+      store.toast(btn.dataset.v === 'عجبني'
+        ? 'تمام — هحاول أقترح أطقم زيها أكتر'
+        : 'ماشي — هقلل الطقم ده في الاقتراح');
+    } else if (act === 'mark-wash') markWashSheet();
+    else if (act === 'save-suggestion') {
+      /* v18: الاقتراح ماكانش ليه «احفظ» خالص — تقدر تحفظه كطقم باسمه. */
+      const cur = root._main;
+      if (!cur) return;
+      const pieces = cur.pieces || [];
+      const ids = pieces.map((p) => p.item.id);
+      const already = store.outfits.find((o) =>
+        outfitKeyOf(o.itemIds || (o.slots || []).map((s) => s.itemId) || []) === outfitKeyOf(ids));
+      if (already) {
+        store.toast(`الطقم ده محفوظ أصلًا باسم «${already.name}»`);
+        return;
+      }
+      const outfit = {
+        id: (crypto.randomUUID ? crypto.randomUUID() : `o-${Date.now()}`),
+        name: 'طقم النهاردة',
+        world: state.world,
+        slots: pieces.map((p) => ({ role: p.role, itemId: p.item.id })),
+        itemIds: ids, incomplete: false,
+        createdAt: Date.now(), updatedAt: Date.now(),
+      };
+      try {
+        await repo.saveOutfit(outfit);
+        await store.refresh();
+        store.toast('اتحفظ الطقم — تلاقيه في «الأطقم»');
+      } catch { store.toast('ما اتحفظش الطقم، جرّب تاني'); }
     } else if (act === 'build-around') {
       const item = store.items.find((i) => i.id === id);
       if (item) { state.world = wid(item); state.locked = new Set([id]); state.excluded.clear(); draw(true); window.scrollTo(0, 0); }

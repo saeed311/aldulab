@@ -52,7 +52,11 @@ function defName(store, section, id) {
   return e?.name || e?.labelAr || null;
 }
 function wLabel(store, w) {
-  return defName(store, 'worlds', w) || safe(() => worldLabel(w), null) || { outing: 'خروج', out: 'خروج', home: 'بيت', inner: 'داخلي', under: 'داخلي', sport: 'ترنجات ورياضي' }[w] || w || '—';
+  /* v18: اسم العالم بيلف على القاموس كله (defs + الاسم الظاهري البسيط) —
+     عشان «داخلي» ميبقاش اسم مكان واسم نوع في نفس الوقت. */
+  const plain = { inner: 'تحت الهدوم', out: 'برّه', outing: 'برّه', home: 'في البيت', under: 'تحت الهدوم', sport: 'رياضة' };
+  if (plain[w]) return plain[w];
+  return defName(store, 'worlds', w) || safe(() => worldLabel(w), null) || w || '—';
 }
 function roleLabel(store, role) {
   const cat = arr(defs(store).categories).find((c) => (c.role || c.roleId) === role);
@@ -207,7 +211,7 @@ function renderList(root, store, nav) {
         <div class="anim-wrap">${safe(() => anim('ANIM-09'), '')}</div>
         <p class="section-title">لسه ما حفظتش أطقم</p>
         <p class="muted">${store.items.length ? 'دوس زر الإضافة تحت وركّب أول طقم من قطعك، واحفظه هنا عشان ترجعله بسرعة.' : 'ضيف قطع الأول، وبعدين ركّب منها أطقمك.'}</p>
-        ${store.items.length ? '' : '<button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button>'}
+        ${store.items.length ? '' : '<button type="button" class="btn btn-primary" data-act="add">ضيف قطعة</button>'}
       </div>` : !outfits.length ? `
       <div class="empty-state"><p class="section-title">ما فيش أطقم في العالم ده</p>
       <p class="muted">جرّب عالم تاني أو ركّب طقم جديد من زر الإضافة تحت.</p></div>` : `
@@ -308,7 +312,8 @@ function renderDetail(root, store, nav) {
     </div>
     <div class="row-actions">
       <button type="button" class="btn btn-primary grow" data-act="wear">لبسته النهاردة</button>
-      <button type="button" class="btn btn-secondary btn-outline" data-act="duplicate">انسخ وعدّل</button>
+      <button type="button" class="btn btn-secondary btn-outline" data-act="edit">${safe(() => icon('pencil-simple'), '')} عدّل الطقم</button>
+      <button type="button" class="btn btn-secondary btn-outline" data-act="duplicate">اعمل نسخة</button>
       <button type="button" class="btn btn-secondary btn-outline" data-act="template">احفظه كقالب</button>
     </div>
     <div class="section-head"><h2 class="section-title">تاريخ اللبس</h2></div>
@@ -323,6 +328,9 @@ function renderDetail(root, store, nav) {
   root.querySelector('[data-act="back"]').addEventListener('click', () => { S.view = 'list'; renderList(root, store, nav); });
   root.querySelector('[data-act="wear"]').addEventListener('click', () => wearOutfit(root, store, nav, o));
   root.querySelector('[data-act="duplicate"]').addEventListener('click', () => { startBuilder(store, { duplicateOutfitId: o.id }); S.view = 'builder'; renderBuilder(root, store, nav); });
+  /* v18: «عدّل» تعديل حقيقي في نفس الطقم (كان مفيش غير «انسخ وعدّل» اللي
+     بيعمل طقم تاني — وده اللي خلى «مش عارف أعدّل» تنطبق على الأطقم كمان). */
+  root.querySelector('[data-act="edit"]').addEventListener('click', () => { startBuilder(store, { editOutfitId: o.id }); S.view = 'builder'; renderBuilder(root, store, nav); });
   root.querySelector('[data-act="template"]').addEventListener('click', () => saveAsTemplate(store, o.name, o.world ?? o.worldId, outfitSlots(store, o)));
   root.querySelector('[data-act="delete"]').addEventListener('click', () => deleteOutfit(root, store, nav, o));
 }
@@ -418,6 +426,15 @@ function startBuilder(store, params) {
     sel[role] = lockedItem.id; locked.add(role);
   }
   const dup = params.duplicateOutfitId ? store.outfits.find((o) => o.id === params.duplicateOutfitId) : null;
+  /* v18: تعديل في نفس الطقم (editOutfitId) — نسخة من slots واسم ونفس الـid،
+     فالحفظ بيكتب فوقه بدل ما يعمل طقم تاني. */
+  const edit = params.editOutfitId ? store.outfits.find((o) => o.id === params.editOutfitId) : null;
+  if (edit) {
+    world = edit.world ?? edit.worldId ?? world;
+    outfitSlots(store, edit).forEach((s) => { sel[s.role] = s.itemId; });
+    name = edit.name || '';
+    editingId = edit.id;
+  }
   if (dup) {
     world = dup.world ?? dup.worldId;
     outfitSlots(store, dup).forEach((s) => { sel[s.role] = s.itemId; });
@@ -436,14 +453,11 @@ function startBuilder(store, params) {
     name = tpl.name?.replace(/^قالب\s*/, '') || '';
   }
   S.builder = { world, sel, locked, name, editingId, animShown: false, msg: '' };
-  if (!Object.keys(sel).length || lockedItem) seedFromSuggestion(store, lockedItem ? [lockedItem.id] : []);
-  // أكمل الأدوار الفاضية بأول مرشح نظيف حتى يرى المستخدم طقمًا يبدأ منه
-  rolesForWorld(store, S.builder.world).forEach((role) => {
-    if (!S.builder.sel[role]) {
-      const c = candidates(store, S.builder.world, role).find((i) => isAvailable(store, i));
-      if (c && requiredRoles(store, S.builder.world).includes(role)) S.builder.sel[role] = c.id;
-    }
-  });
+  /* v18: المنشئ بيبدأ فاضي — الاقتراح بيتطلب بزر. استثناء: «كمّل طقم
+     حوالين القطعة» طلب صريح، فبنكمّل حوالين القطعة المثبتة. */
+  if (lockedItem && !Object.keys(sel).some((r) => r !== itemRole(store, lockedItem))) {
+    seedFromSuggestion(store, [lockedItem.id]);
+  }
 }
 
 function suggestionList(store, { lockedIds = [], excludeKeys = [], weights } = {}) {
@@ -558,10 +572,10 @@ function renderBuilder(root, store, nav) {
   root.innerHTML = `
     <section >
     <button type="button" class="btn btn-tertiary btn-ghost" data-act="back">${safe(() => icon('caret-right'), '')} رجوع للأطقم</button>
-    <h1 class="display-title">ركّب طقمك</h1>
-    <p class="muted">مرّر كل صف أو استخدم زراري السابق والتالي، واقفل اللي يعجبك وولّد الباقي حواليه.</p>
+    <h1 class="display-title">${b.editingId ? 'عدّل الطقم' : 'ركّب طقمك'}</h1>
+    <p class="muted">اختار قطعة من كل صف تحت — أو دوس «اقترح طقم» وتسيب البرنامج يختار.</p>
     <div class="segmented" role="group" aria-label="اختيار العالم">
-      ${worlds.map((w) => `<button type="button" class="segmented-option" data-bworld="${esc(w.id)}" aria-pressed="${b.world === w.id}">${esc(w.name)}</button>`).join('')}
+      ${worlds.map((w) => `<button type="button" class="segmented-option" data-bworld="${esc(w.id)}" aria-pressed="${b.world === w.id}">${esc(wLabel(store, w.id) || w.name)}</button>`).join('')}
     </div>
     ${store.items.length ? `<div class="card ticket" aria-label="معاينة الطقم الحالي">
       <div class="outfit-stage">
@@ -571,23 +585,23 @@ function renderBuilder(root, store, nav) {
           ${problems.length ? `<p class="hint">لسه ${problems.length} ${problems.length === 1 ? 'ملاحظة' : 'ملاحظات'} قبل الحفظ.</p>` : '<p class="muted small">الطقم كامل وجاهز للحفظ.</p>'}
         </div>
       </div>
-      <div class="ticket-pieces" style="--piece-count:${Math.min(Math.max(roles.length, 1), 7)}">${preview}</div>
+      <div class="ticket-pieces wrap" style="--piece-count:${Math.min(Math.max(roles.length, 1), 7)}">${preview}</div>
     </div>` : ''}
     ${showAnim ? `<div class="anim-wrap" aria-hidden="true">${safe(() => anim('ANIM-09'), '')}</div>
       <p class="muted" role="status">الطقم اكتمل، كل الأدوار موجودة.</p>` : ''}
     ${b.msg ? `<p class="error-text" role="alert">${esc(b.msg)}</p>` : ''}
     ${!store.items.length ? `<div class="empty-state"><div class="anim-wrap">${safe(() => anim('ANIM-09'), '')}</div>
       <p class="section-title">لسه ما فيش قطع تركّب منها</p>
-      <button type="button" class="btn btn-primary" data-act="add">صوّر أول قطعة</button></div>` : ''}
+      <button type="button" class="btn btn-primary" data-act="add">ضيف قطعة</button></div>` : ''}
     ${roles.map((role) => roleRow(store, role)).join('')}
     <section class="card" aria-live="polite">
       <div class="section-head row">
-        <h2 class="section-title grow">درجة التناسق</h2>
+        <h2 class="section-title grow">تقييم الطقم</h2>
         <strong class="num score-value">${score == null ? '—' : Math.round(score)}</strong>
       </div>
       ${match?.reason ? `<p>${esc(match.reason)}</p>` : '<p class="muted">تركيبتك اليدوية دي مش من اقتراحات المحرك الحالية، فما فيش درجة صادقة لها. دوس «ولّد حول المقفل» عشان تشوف أقرب اقتراح بدرجته وسببه.</p>'}
       ${match?.parts ? `<div>${partsHtml(match.parts)}</div>` : ''}
-      ${problems.length ? `<div class="section-head"><h3 class="field-label">مشاكل في التركيبة</h3></div>
+      ${problems.length ? `<div class="section-head"><h3 class="field-label">حاجات ناقصة أو متعارضة</h3></div>
         <ul class="problem-list">${problems.map((p) => `<li class="error-text">${esc(p)}</li>`).join('')}</ul>
         <p class="hint">تقدر تحفظ الطقم ناقص وهيتوسم إنه ناقص لحد ما تكمّله.</p>`
         : '<p class="muted">التركيبة سليمة وكل الأدوار المطلوبة موجودة.</p>'}
@@ -598,12 +612,13 @@ function renderBuilder(root, store, nav) {
     </div>
     <div class="row-actions">
       <button type="button" class="btn btn-secondary btn-outline" data-act="wear">لبسته النهاردة</button>
-      <button type="button" class="btn btn-secondary btn-outline" data-act="shuffle">${safe(() => icon('shuffle'), '')} ولّد حول المقفل</button>
+      <button type="button" class="btn btn-primary btn-outline" data-act="suggest">${safe(() => icon('shuffle'), '')} اقترح طقم</button>
+      <button type="button" class="btn btn-secondary btn-outline" data-act="shuffle">${safe(() => icon('shuffle'), '')} ولّد حول المثبّت</button>
       <button type="button" class="btn btn-tertiary btn-ghost" data-act="template">احفظه كقالب</button>
     </div>
     <div class="action-bar">
       <div class="action-bar-row row">
-        <button type="button" class="btn btn-primary grow" data-act="save">احفظ الطقم</button>
+        <button type="button" class="btn btn-primary grow" data-act="save" ${Object.values(b.sel).filter(Boolean).length ? '' : 'disabled'}>احفظ الطقم</button>
       </div>
     </div>
     </section>`;
@@ -749,6 +764,25 @@ function wireBuilder(root, store, nav, roles) {
   root.querySelector('[data-act="save"]').addEventListener('click', async () => {
     const ids = Object.values(b.sel).filter(Boolean);
     if (!ids.length) { b.msg = 'اختار قطعة واحدة على الأقل قبل الحفظ'; rerender(); return; }
+    const editing = b.editingId ? store.outfits.find((o) => o.id === b.editingId) : null;
+    if (editing) {
+      /* تعديل في نفس الطقم: بنكتب فوقه (نفس الـid والـcreatedAt). */
+      const updated = {
+        ...editing,
+        name: (b.name || editing.name || suggestName(store)).trim(),
+        world: b.world,
+        slots: Object.entries(b.sel).filter(([, id]) => id).map(([role, itemId]) => ({ role, itemId })),
+        itemIds: ids, incomplete: !isComplete(store), updatedAt: Date.now(),
+      };
+      try {
+        const saved = await repo.saveOutfit(updated);
+        store.outfits = arr(store.outfits).map((o) => (o.id === editing.id ? (saved || updated) : o));
+        store.toast(`اتعدّل «${updated.name}»`);
+        S.view = 'detail'; S.detailId = editing.id;
+        await store.refresh?.(); renderDetail(root, store, nav);
+      } catch { b.msg = 'ما اتحفظش التعديل، جرّب تاني'; rerender(); }
+      return;
+    }
     const existing = store.outfits.find((o) => keyOf(outfitItemIds(o)) === keyOf(ids));
     if (existing) {
       store.toast(`التركيبة دي محفوظة أصلًا باسم «${existing.name}»، فتحتهولك بدل ما نكرره`);
@@ -768,6 +802,16 @@ function wireBuilder(root, store, nav, roles) {
       S.view = 'list';
       await store.refresh?.(); renderList(root, store, nav);
     } catch { b.msg = 'ما اتحفظش الطقم، جرّب تاني'; rerender(); }
+  });
+
+  /* v18: زرار «اقترح طقم» — بديل التعبئة التلقائية اللي كانت بتتخبى. */
+  root.querySelector('[data-act="suggest"]')?.addEventListener('click', () => {
+    if (Object.values(b.sel).filter(Boolean).length
+      && !window.confirm('هيختار طقم جديد بدل اللي اختارته — نكمل؟')) return;
+    b.sel = {}; b.locked.clear(); b.animShown = false; b.msg = '';
+    seedFromSuggestion(store, []);
+    if (!b.name) b.name = suggestName(store);
+    rerender();
   });
 
   root.querySelector('[data-act="wear"]').addEventListener('click', async () => {

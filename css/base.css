@@ -126,6 +126,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   padding-block: var(--space-3)
     calc(var(--nav-h) + 72px + env(safe-area-inset-bottom));
   overflow-x: clip; outline: none; }
+/* v18: شريط إجراءات لازق تحت = محتوى تحته كان بيتقص — مساحة أكبر تحته */
+body:has(.action-bar) .screen {
+  padding-block-end: calc(var(--nav-h) + 140px + env(safe-area-inset-bottom)); }
 body.onboarding .app-header, body.onboarding .bottom-nav,
 body.onboarding #fab { display: none; }
 body.onboarding .screen { padding-block-end: var(--space-6); }
@@ -168,7 +171,11 @@ body.onboarding .screen { padding-block-end: var(--space-6); }
 .fab .icon { width: 28px; height: 28px; }
 .fab:active { transform: scale(.98); }
 body.fab-off .fab, body.fab-hidden .fab {
-  transform: translateY(96px); opacity: 0; pointer-events: none; }
+  transform: translateY(96px); opacity: 0; pointer-events: none; visibility: hidden; }
+/* v18: الـFAB المخفي كان لسه بيتلقط بالـTab — يخرج من ترتيب التركيز كمان،
+   وتوست نشط = الزر يستكن عشان «تراجع» مش مغطاش. */
+body.toast-up .fab {
+  transform: translateY(96px); opacity: 0; pointer-events: none; visibility: hidden; }
 /* A sticky action bar (builder save, wardrobe bulk) owns the bottom:
    the FAB never sits on it. */
 body:has(.action-bar) .fab {

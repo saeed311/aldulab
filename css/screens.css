@@ -16,6 +16,11 @@
   display: flex; flex-direction: column; gap: var(--space-3); }
 .onboarding .ob-secondary { display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+/* v18: خطوات الترحيب بنص مقروء — الشاشة الأولى لازم تقول «هعمل إيه» مش بس CTA */
+.onboarding .ob-steps { display: grid; gap: var(--space-2); text-align: start;
+  max-width: 36ch; margin: 0; padding-inline-start: 1.2em; color: var(--ink);
+  line-height: 1.6; }
+.onboarding .ob-steps strong { font-weight: 700; }
 
 /* Today: date+world segmented -> outfit ticket -> score+reason ->
    sticky action bar -> feedback -> alternatives. */
@@ -231,14 +236,13 @@
 .role-section-chevron { margin-inline-start: auto; display: inline-flex;
   transition: transform var(--dur-state, 220ms) var(--ease-out, ease); }
 .role-section-chevron.is-closed { transform: rotate(-90deg); }
-.completeness-strip { display: flex; flex-wrap: wrap; align-items: center;
-  gap: var(--space-2); margin-block-end: var(--space-3);
-  padding: var(--space-2) var(--space-3); background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: var(--radius-field, 12px);
-  font-size: var(--text-small); }
+/* v18: مش شرائح — سطر معلومة عادي مش شبه فلتر */
+/* v18: سطر معلومات هادي — مش شريط تنبيه في وش أول قطعة */
+.completeness-line { display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-2); margin-block: var(--space-2);
+  font-size: var(--text-12); color: var(--muted); line-height: 1.7; }
 .completeness-title { font-weight: 700; }
-.completeness-role { padding: 2px 10px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--border); }
+.completeness-role { color: var(--muted); font-weight: 600; }
 .completeness-role.is-low { background: var(--warn-soft); color: var(--ink); }
 .completeness-role.is-missing { background: var(--danger-soft); color: var(--ink);
   border-color: var(--danger); font-weight: 700; }

@@ -18,6 +18,7 @@
   --tray: var(--surface-2);            /* neutral garment-art tray, no wash */
   --ink: light-dark(#211E45, #F3EEDF);
   --muted: light-dark(#4E4868, #C6BFE0);
+  --primary-ring: light-dark(#3B3580, #D9D2FF); /* v18: حلقة الاختيار */
   --primary: light-dark(#322C78, #A79FF2);
   --on-primary: light-dark(#FFFFFF, #1B1836);
   --primary-soft: light-dark(#DDD9F2, #322C5E);

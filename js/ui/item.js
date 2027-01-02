@@ -138,7 +138,7 @@ export async function render(root, store, nav, params = {}) {
            </div>`
         : `<div class="action-bar">
              <button type="button" class="btn btn-primary" data-act="wear">لبسته النهاردة</button>
-             <button type="button" class="btn btn-secondary" data-act="build">ابنِ طقمًا حولها</button>
+             <button type="button" class="btn btn-secondary" data-act="build">ركّب طقم حوالين القطعة</button>
            </div>`}
 
       <div class="fact-grid">
@@ -252,7 +252,7 @@ export async function render(root, store, nav, params = {}) {
       <div class="anim-wrap anim-center">${anim('ANIM-08')}</div>
       <h2 class="section-title sheet-title">حط «${esc(item.name)}» في الغسيل</h2>
       <p class="muted">اختار هترجع نظيفة إمتى، أو سيبها وارجعها بنفسك لما تخلص.</p>
-      <div class="sheet-actions">
+      <div class="sheet-actions stack">
         <button type="button" class="btn btn-secondary" data-h="2">بعد ساعتين</button>
         <button type="button" class="btn btn-secondary" data-h="4">بعد 4 ساعات</button>
         <button type="button" class="btn btn-secondary" data-h="tomorrow">بكرة الصبح</button>
@@ -506,7 +506,8 @@ export async function render(root, store, nav, params = {}) {
       applyVisual({ iconId: null }, 'رجعت الأيقونة الافتراضية حسب النوع');
     } else if (act === 'open') nav.go('item', { id });
     else if (act === 'add') nav.go('add', { mode: 'camera' });
-    else if (act === 'build') nav.go('today', { locked: item.id });
+    /* v18: المنشئ فعليًا بالقطعة مثبتة (كان بيرجع لشاشة الاقتراح). */
+    else if (act === 'build') nav.go('outfits', { mode: 'builder', lockedItemId: item.id });
     else if (act === 'wear') {
       const rec = await repo.addWear({ date: store.today, world: wid(item), worldId: wid(item), itemIds: [item.id], outfitId: null, source: 'manual' });
       await rerender();
@@ -584,4 +585,8 @@ export async function render(root, store, nav, params = {}) {
       });
     }
   };
+
+  /* v18: فتح التعديل من زرار القلم في الهيدر (زر التعديل الحقيقي كان تحت
+     الشاشة بـ1.4 شاشة — ده أصل «مش عارف أعدّل حاجة»). */
+  if (params.edit) openEditForm('#f-name');
 }
